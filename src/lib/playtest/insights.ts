@@ -112,6 +112,7 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
       action: fixed ? `${copy.action} B's version already cuts it from ${pct(A.badgeRate[b])} to ${pct(B.badgeRate[b])}: ship it.` : copy.action,
       evidence: `${pct(A.badgeRate[b])} of A players vs ${pct(B.badgeRate[b])} of B ${copy.what}. Time on this step: ${secs(A.avgNodeMs[copy.node])} (A) vs ${secs(B.avgNodeMs[copy.node])} (B).`,
       badge: b,
+      severity: worst,
     });
   }
   if (saidVsDid.rawEase !== null && saidVsDid.cleanEase !== null && saidVsDid.rawEase - saidVsDid.cleanEase >= 0.3) {
@@ -121,14 +122,16 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
       action: "Decide on the clean rating and the behaviour data, not the raw survey average.",
       evidence: `All answers say ${saidVsDid.rawEase.toFixed(1)}/5 easy; clean answers say ${saidVsDid.cleanEase.toFixed(1)}/5. ${saidVsDid.inconsistent} players said "easy" but played like it was hard.`,
       badge: null,
+      severity: Math.min(1, (saidVsDid.rawEase - saidVsDid.cleanEase) / 2),
     });
   }
-  recommendations.sort((a, b) => a.priority.localeCompare(b.priority));
+  recommendations.sort((a, b) => a.priority.localeCompare(b.priority) || b.severity - a.severity);
+  const top3 = recommendations.slice(0, 3);
 
   const frictionReductionPct =
     A.avgDurationMs && B.avgDurationMs ? Math.round(((A.avgDurationMs - B.avgDurationMs) / A.avgDurationMs) * 100) : null;
 
-  let verdict: PlaytestStats["verdict"];
+  let verdict: Omit<PlaytestStats["verdict"], "nextSteps">;
   const bWorst = Math.max(...FRICTION.map((b) => B.badgeRate[b]));
   if (finished.length < 10) verdict = { label: "Need more data", reason: `Only ${finished.length} finished runs so far.` };
   else if (B.completionRate < 0.6) verdict = { label: "Rework", reason: `Even with hints only ${pct(B.completionRate)} finish the level.` };
@@ -152,9 +155,21 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
     frictionReductionPct,
     saidVsDid,
     detection,
-    recommendations,
-    verdict,
+    recommendations: top3,
+    verdict: { ...verdict, nextSteps: nextSteps(verdict.label, top3, B) },
     runs: runs.slice(0, 40),
     liveRunId: live[0]?.id ?? null,
   };
+}
+
+function nextSteps(label: PlaytestStats["verdict"]["label"], recs: Recommendation[], B: VariantInsight): string[] {
+  if (label === "Need more data") return ["Get at least 20 players through the level (QR or Discord link).", "Keep the A/B split even."];
+  const steps: string[] = [];
+  if (label === "Ship B") steps.push("Ship B's hints and ramp to the live build.");
+  if (label === "Rework") steps.push("Rework the level layout before more polish: most players can't finish even with hints.");
+  const leftover = FRICTION.filter((b) => B.badgeRate[b] >= 0.15);
+  if (leftover.length) steps.push(`Still fix in B: ${leftover.map((b) => REC_COPY[b as Exclude<BadgeType, "FAST_PROGRESSION">].title.toLowerCase()).join("; ")}.`);
+  if (recs[0]) steps.push(`Next test: change one thing at a time, starting with "${recs[0].title.toLowerCase()}", to see which hint matters most.`);
+  steps.push("Re-run with 20+ new players and compare this round to the next.");
+  return steps.slice(0, 4);
 }

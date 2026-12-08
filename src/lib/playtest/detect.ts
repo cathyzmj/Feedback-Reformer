@@ -2,7 +2,7 @@
 // No AI here on purpose: every badge can be explained in one sentence on stage.
 
 import { BRIDGE, CRATE_START, IDEAL_PATH, NODE_TARGET_MS, PLATE, SPAWN, dist } from "./level";
-import type { Badge, BadgeType, EventType, GameEvent, NodeId, RunAnalysis, Sample, StatedAnswers } from "./types";
+import type { Badge, BadgeType, EventType, GameEvent, HardestPart, NodeId, RunAnalysis, Sample, StatedAnswers } from "./types";
 
 export const FRICTION: BadgeType[] = ["CAMERA_PAN_LOOP", "LOW_AFFORDANCE", "GEOMETRY_SNAG", "CAUSAL_DISCONNECT"];
 
@@ -17,7 +17,7 @@ const RULES = {
   snagWindowMs: 1000,
   snagMaxMove: 0.15,
   disconnectMs: 6000,
-  answerMinMs: 2500,
+  answerMinMs: 3000, // 3 questions in under 3 s = not read
 };
 
 interface Input {
@@ -62,7 +62,12 @@ export function nodeAt(t: number, marks: { found: number | null; push: number | 
   return "progression";
 }
 
-const EXPLAINS = /hard|confus|stuck|lost|took|didn'?t|couldn'?t|crate|box|bridge|step|jump|where|unclear|struggl|camera|tricky/i;
+export const NODE_FOR_PART: Record<Exclude<HardestPart, "nothing">, NodeId> = {
+  crate: "discovery",
+  push: "affordance",
+  cross: "mechanics",
+  star: "progression",
+};
 
 export function analyzeRun({ samples, events, answers }: Input): RunAnalysis {
   const end = samples.length ? samples[samples.length - 1][0] : 0;
@@ -231,9 +236,14 @@ export function analyzeRun({ samples, events, answers }: Input): RunAnalysis {
   if (answers) {
     careless = answers.answerMs < RULES.answerMinMs;
     if (careless) flags.push(`answered in ${sec(answers.answerMs)}`);
-    const explained = answers.confused.trim().length >= 8 && EXPLAINS.test(answers.confused);
-    inconsistent = answers.ease >= 4 && didEase <= 2.5 && !explained;
-    if (inconsistent) flags.push(`said ${answers.ease}/5 easy, played like ${didEase}/5`);
+    // Naming the part where they really struggled counts as a thoughtful answer
+    const frictionNodes = new Set(badges.filter((b) => FRICTION.includes(b.type)).map((b) => b.node));
+    const named = answers.hardest !== "nothing" && frictionNodes.has(NODE_FOR_PART[answers.hardest]);
+    const saidEasy = answers.ease >= 4 && didEase <= 2.5 && !named;
+    const saidNothing = answers.hardest === "nothing" && friction >= 2;
+    inconsistent = saidEasy || saidNothing;
+    if (saidEasy) flags.push(`said ${answers.ease}/5 easy, played like ${didEase}/5`);
+    if (saidNothing) flags.push(`said nothing was hard, hit ${friction} friction badges`);
   }
 
   return {

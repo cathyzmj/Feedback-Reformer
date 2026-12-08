@@ -12,7 +12,9 @@ const Body = z.object({
   events: z
     .array(z.object({ t: z.number(), type: z.enum(["start", "crate_found", "push_start", "plate_on", "island_reached", "star", "fall", "interact_miss", "quit"]), x: z.number(), z: z.number() }))
     .max(2000),
-  answers: z.object({ ease: z.number().int().min(1).max(5), confused: z.string().max(500), answerMs: z.number().min(0) }).nullable(),
+  answers: z
+    .object({ ease: z.number().int().min(1).max(5), hardest: z.enum(["crate", "push", "cross", "star", "nothing"]), replay: z.number().int().min(1).max(5), answerMs: z.number().min(0) })
+    .nullable(),
 });
 
 // The game posts the whole run so far every ~2 s (live) and once at the end.

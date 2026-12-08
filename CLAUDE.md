@@ -1,9 +1,9 @@
 @AGENTS.md
 
-# Questline Playtest: team guide
+# Feebacker: team guide
 
 Hackathon prototype. A small studio tests a level change (A vs B). Players play a
-short 3D puzzle and answer 3 multiple-choice questions. Questline tracks their
+short 3D puzzle and answer 3 multiple-choice questions. Feebacker tracks their
 movement, tags friction live, checks what they said against what they did, and
 tells the studio what to fix.
 
@@ -84,12 +84,12 @@ monitor all read it.
 | Simulator (200 runs, known personas) | `src/lib/playtest/simulate.ts` | Done |
 | Analysis, recommendations, verdict | `src/lib/playtest/insights.ts` | Done |
 | Storage | `src/lib/store.ts` (Supabase table `playtest_runs`, or local `.data/db.json`) | Done |
-| 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft: playable but not yet tested in the browser |
-| Game page + 3 questions | `src/app/playtest/page.tsx`, `src/components/playtest/*` | To do (Claude is on this next) |
+| 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft, playable: push, plate, bridge, snag step, star all work. Art polish welcome |
+| Game page + 3 questions | `src/app/playtest/page.tsx`, `src/components/playtest/PlaytestGame.tsx` | Done, tested end to end (`/playtest`, `?v=A`/`?v=B` forces a build, `?debug` exposes `window.__game`) |
 | Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/*` | **To do: frontend team** |
 | Pitch | slides, demo script, backup video | To do |
 
-The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
+The product is called **Feebacker** (the repo folder is still `questline`). The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
 still works but is no longer the main story. Reuse its styling (`globals.css` tokens:
 night-*, gold, ember, clean, warn, bad; Cinzel display font).
 

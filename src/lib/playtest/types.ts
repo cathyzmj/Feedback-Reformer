@@ -49,10 +49,14 @@ export interface Badge {
   detail: string; // e.g. "3.4s near crate, no push"
 }
 
+// The 3 multiple-choice questions after the level (labels in questions.ts)
+export type HardestPart = "crate" | "push" | "cross" | "star" | "nothing";
+
 export interface StatedAnswers {
-  ease: number; // 1-5 "How easy was it to work out what to do?"
-  confused: string; // "What confused you, if anything?"
-  answerMs: number; // total time spent answering
+  ease: number; // Q1 1-5 "How easy was it to work out what to do?"
+  hardest: HardestPart; // Q2 "Which part was hardest?"
+  replay: number; // Q3 1-5 "Would you play more levels like this?"
+  answerMs: number; // total time spent answering all three
 }
 
 export interface RunAnalysis {
@@ -120,6 +124,7 @@ export interface Recommendation {
   action: string;
   evidence: string;
   badge: BadgeType | null;
+  severity: number; // 0..1, share of players affected in the worse variant
 }
 
 export interface PlaytestStats {
@@ -137,8 +142,8 @@ export interface PlaytestStats {
     careless: number;
   };
   detection: { tp: number; fp: number; fn: number; tn: number } | null; // sim only
-  recommendations: Recommendation[];
-  verdict: { label: "Ship B" | "Tweak" | "Rework" | "Need more data"; reason: string };
+  recommendations: Recommendation[]; // top 3, most severe first
+  verdict: { label: "Ship B" | "Tweak" | "Rework" | "Need more data"; reason: string; nextSteps: string[] };
   runs: RunSummary[]; // latest first, max 40
   liveRunId: string | null;
 }

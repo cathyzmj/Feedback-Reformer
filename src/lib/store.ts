@@ -24,6 +24,7 @@ export interface Store {
   clearRuns(source: RunSource | "all"): Promise<number>;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const summarize = ({ samples: _samples, ...rest }: PlayRun): RunSummary => rest;
 
 // ---------------- Supabase ----------------

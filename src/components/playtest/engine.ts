@@ -305,6 +305,8 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     opts.onEvent?.(e);
   }
   emit("start");
+  // Testing aid: /playtest?debug exposes live state as window.__game
+  if (location.search.includes("debug")) (window as unknown as { __game: typeof st }).__game = st;
 
   // ---------------- collision helpers ----------------
   const crateBox = (): Box => ({ x0: st.cx - 0.5, x1: st.cx + 0.5, z0: st.cz - 0.5, z1: st.cz + 0.5, top: 1, kind: "decor" });
@@ -335,7 +337,7 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
       else st.cz += delta;
       pushed = true;
       emit("push_start");
-      if (dist(st.cx, st.cz, PLATE.x, PLATE.z) < 0.45) {
+      if (dist(st.cx, st.cz, PLATE.x, PLATE.z) < 0.6) {
         st.cx = PLATE.x;
         st.cz = PLATE.z;
         st.locked = true;

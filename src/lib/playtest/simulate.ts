@@ -4,7 +4,7 @@
 
 import { analyzeRun } from "./detect";
 import { BRIDGE, CRATE_START, DAIS, PLATE, SPAWN, STAR, dist } from "./level";
-import type { EventType, GameEvent, PlayRun, Sample, StatedAnswers, Variant } from "./types";
+import type { EventType, GameEvent, HardestPart, PlayRun, Sample, StatedAnswers, Variant } from "./types";
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -117,13 +117,13 @@ class Walker {
   }
 }
 
-const CONFUSED_TEXT: Record<string, string[]> = {
-  CAMERA_PAN_LOOP: ["Took me ages to find what to interact with", "Wasn't sure where to go at first", "I was lost at the start"],
-  LOW_AFFORDANCE: ["Didn't realise the crate could be pushed", "The box looked like decoration", "Kept pressing E on the crate"],
-  GEOMETRY_SNAG: ["Got stuck on the step before the star", "Couldn't get up onto the star platform", "The step near the end was annoying"],
-  CAUSAL_DISCONNECT: ["Didn't notice the bridge come up", "Not clear what the plate did", "Wasn't sure where the bridge came from"],
-  none: ["Pretty clear", "Fine, no problems", "Easy enough", "Clear what to do"],
+const PART_FOR_BADGE: Record<string, HardestPart> = {
+  CAMERA_PAN_LOOP: "crate",
+  LOW_AFFORDANCE: "push",
+  CAUSAL_DISCONNECT: "cross",
+  GEOMETRY_SNAG: "star",
 };
+const PARTS: HardestPart[] = ["crate", "push", "cross", "star", "nothing"];
 
 function simulateOne(i: number, variant: Variant, seed: number, now: number): PlayRun {
   const rnd = mulberry32(seed * 1000 + i);
@@ -211,11 +211,14 @@ function simulateOne(i: number, variant: Variant, seed: number, now: number): Pl
   const style: AnswerStyle = rnd() < 0.22 ? "careless" : rnd() < (struggled ? 0.3 : 0.1) ? "inflater" : "honest";
   const frictionBadge = base.badges.find((b) => b.type !== "FAST_PROGRESSION");
   let answers: StatedAnswers;
-  if (style === "careless") answers = { ease: rnd() < 0.8 ? 5 : 4, confused: rnd() < 0.5 ? "" : "ok", answerMs: Math.round(700 + rnd() * 2600) };
-  else if (style === "inflater") answers = { ease: 4 + Math.round(rnd()), confused: rnd() < 0.5 ? "" : "it was fine", answerMs: Math.round(3500 + rnd() * 5000) };
+  const clamp5 = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
+  if (style === "careless")
+    answers = { ease: rnd() < 0.8 ? 5 : 4, hardest: rnd() < 0.6 ? "crate" : pick(PARTS), replay: 5, answerMs: Math.round(900 + rnd() * 2900) };
+  else if (style === "inflater") answers = { ease: 4 + Math.round(rnd()), hardest: "nothing", replay: clamp5(4 + rnd()), answerMs: Math.round(4000 + rnd() * 6000) };
   else {
-    const ease = Math.max(1, Math.min(5, Math.round(base.didEase - 0.6 + (rnd() - 0.5) * 1.4)));
-    answers = { ease, confused: pick(CONFUSED_TEXT[frictionBadge?.type ?? "none"]), answerMs: Math.round(2200 + rnd() * 10000) };
+    const ease = clamp5(base.didEase - 0.6 + (rnd() - 0.5) * 1.4);
+    const hardest = frictionBadge ? PART_FOR_BADGE[frictionBadge.type] : rnd() < 0.7 ? "nothing" : pick(PARTS);
+    answers = { ease, hardest, replay: clamp5(ease - 0.5 + rnd() * 1.5), answerMs: Math.round(2800 + rnd() * 10000) };
   }
 
   const created = new Date(now - (200 - i) * 7 * 60 * 1000).toISOString();
