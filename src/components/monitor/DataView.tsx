@@ -5,7 +5,7 @@
 
 import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FRICTION } from "@/lib/playtest/detect";
-import { QUESTIONS, SECTIONS, signed } from "@/lib/playtest/questions";
+import { SECTIONS, signed } from "@/lib/playtest/questions";
 import type { PlaytestStats } from "@/lib/playtest/types";
 import { BADGE_LABELS, pct, secs } from "./labels";
 
@@ -48,6 +48,7 @@ export default function DataView({ stats, onOpen }: { stats: PlaytestStats; onOp
   );
 }
 
+const rating = (n: number | null) => (n === null ? "–" : signed(n, 1));
 const round1 = (n: number | null) => (n === null ? null : +n.toFixed(1));
 
 function Compare({
@@ -89,10 +90,10 @@ function Compare({
 function ABLine({ stats }: { stats: PlaytestStats }) {
   const { A, B } = stats.variants;
   const rows: [string, string, string][] = [
-    ["Clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
+    ["Typical clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
     ["Finished", pct(A.completionRate), pct(B.completionRate)],
     ["Wasted movement", pct(A.avgRedundancy), pct(B.avgRedundancy)],
-    ["Enjoyed it (out of 5)", stats.ratings.A.enjoy?.toFixed(1) ?? "–", stats.ratings.B.enjoy?.toFixed(1) ?? "–"],
+    ["Enjoyment (−5 to +5)", rating(stats.ratings.A.enjoy), rating(stats.ratings.B.enjoy)],
   ];
   return (
     <dl className="flex flex-wrap gap-x-10 gap-y-3">
@@ -120,7 +121,7 @@ function SaidVsDid({ stats, onPick }: { stats: PlaytestStats; onPick: (id: strin
   const f = (x: number | null) => (x == null ? "–" : x.toFixed(1));
   return (
     <div className="min-w-0">
-      <p className="mb-3 text-sm text-slate-700">&ldquo;{QUESTIONS[0].prompt}&rdquo; (out of 5)</p>
+      <p className="mb-3 text-sm text-slate-700">How easy it was, out of 5: what players&apos; difficulty ratings say, against what they did</p>
       <dl className="grid grid-cols-3 gap-4">
         <div>
           <dd className="text-3xl font-bold tabular-nums text-slate-700">{f(s.rawEase)}</dd>
@@ -136,7 +137,7 @@ function SaidVsDid({ stats, onPick }: { stats: PlaytestStats; onPick: (id: strin
         </div>
       </dl>
       <p className="mt-4 text-sm text-slate-700">
-        {s.inconsistent} players said it was easy but struggled; {s.careless} rushed the questions.
+        {s.inconsistent} players rated it easy but struggled; {s.careless} rushed the ratings.
         {d && d.tp + d.fn > 0 && (
           <>
             {" "}On simulated players with known answers, the flags catch {pct(d.tp / (d.tp + d.fn))} of unreliable answers and wrongly flag{" "}

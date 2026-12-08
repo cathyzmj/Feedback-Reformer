@@ -3,7 +3,7 @@
 # Breadcrumb: team guide
 
 Hackathon prototype. A small studio tests a level change (A vs B). Players play a
-short 3D puzzle and answer 4 questions. Breadcrumb tracks their
+short 3D puzzle and give 2 ratings. Breadcrumb tracks their
 movement, tags friction live, checks what they said against what they did, and
 tells the studio what to fix.
 
@@ -12,19 +12,17 @@ Judging: user and problem 25%, business viability 40%, prototype completeness 35
 
 ## The flow (what the demo must show, in order)
 
-1. **Player simulation:** play the 3D level, then answer 4 questions.
+1. **Player simulation:** play the 3D level, then give 2 ratings.
    - Level: find the crate, push it onto the pressure plate, the bridge rises,
      cross, climb the dais, collect the star.
    - Test A: no hints. The crate looks like stone decor, there's no link from plate to bridge,
      and a sharp step at the dais needs a jump.
    - Test B: hints. The crate is wooden with a glowing rim, a glow line runs from the plate to the
      bridge, and a ramp leads onto the dais.
-   - The 4 questions (timed, one at a time; `components/playtest/Questions.tsx`):
-     1. How easy was it to figure out what to do? (Very hard … Very easy, 1–5)
-     2. Overall, how much did you enjoy this level? (Not at all … Loved it, 1–5)
-     3. Which part was hardest? A draggable bar chart, 0 (not hard) to 5 (very hard).
-     4. How much did you enjoy each part? The same chart, −5 to +5.
-     Both charts list Finding the crate, Pushing the crate, Crossing the gap, Reaching the star
+   - Then 2 rating charts (timed, one at a time; `components/playtest/Questions.tsx`):
+     1. Which part was hardest? Drag a bar per part, 0 (not hard) to 5 (very hard).
+     2. How much did you enjoy each part? The same chart, −5 to +5.
+     Both list Finding the crate, Pushing the crate, Crossing the gap, Reaching the star
      (`SectionChart.tsx`; mouse, touch, arrow keys). Parts the player never reached are optional
      and left out of the averages.
 2. **Monitor with detection tags:** a pixel top-down replay of the run, with a dashed box
@@ -46,7 +44,8 @@ Judging: user and problem 25%, business viability 40%, prototype completeness 35
 | `CAUSAL_DISCONNECT` | Mechanics | Plate pressed, but > 6 s to step onto the bridge |
 | `FAST_PROGRESSION` | Any (positive) | Step finished under target time with no friction badge |
 
-**Said vs did:** a player is flagged when they say "easy" (4–5) but their behaviour score
+**Said vs did:** players aren't asked "was it easy?"; it's worked out from the difficulty bars
+(`statedEase`). A player is flagged when that says easy (4+ of 5) but their behaviour score
 (`didEase`) is ≤ 2.5 or they hit 2+ friction badges, without rating any of those parts 3+ for
 difficulty; when they rate no part above 1 despite 2+ friction badges; or when they answer in
 under 3 s (careless). Flagged answers are
@@ -70,10 +69,11 @@ Set `FEEBACKER_AI=off` to force the rule-based fixes.
   (200 ms for simulated runs).
 - **`GameEvent`:** `start`, `crate_found`, `push_start`, `plate_on`, `island_reached`, `star`,
   `fall`, `interact_miss`, `quit`, `timeout`.
-- **`StatedAnswers`:** `ease` and `enjoy` (1–5), `difficulty` (0–5) and `sections` (−5 to +5) per part (`crate` / `push` / `cross` / `star`),
-  `answerMs`. `hardest` and `replay` only exist on runs saved before the chart.
+- **`StatedAnswers`:** `difficulty` (0–5) and `sections` (−5 to +5) per part (`crate` / `push` / `cross` /
+  `star`), `answerMs`. `ease`, `enjoy`, `hardest` and `replay` only exist on older runs.
 - **`PlayRun`:** a run, with its `analysis` (`RunAnalysis`: badges, time per step, path
   redundancy, didEase, flags).
+- Clear time and time per step are medians, so one idle tab can't flip the verdict.
 - **`PlaytestStats`:** what the monitor reads: A vs B metrics, said vs did, detection
   accuracy, recommendations and the verdict.
 
@@ -102,7 +102,7 @@ monitor all read it.
 | AI-written top 3 fixes (OpenRouter) | `src/lib/playtest/aiFixes.ts`, used by `/api/playtest/stats` | Done. Rewrites the rule-based fixes from aggregated numbers; falls back to rules with no key |
 | Storage | `src/lib/store.ts` (Supabase table `playtest_runs`, or local `.data/db.json`) | Done |
 | 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft, playable: push, plate, bridge, snag step, star all work. Art polish welcome |
-| Game page + 4 questions | `src/app/playtest/page.tsx`, `src/components/playtest/PlaytestGame.tsx` | Done, tested end to end (`/playtest`, `?v=A`/`?v=B` forces a build, `?debug` exposes `window.__game`) |
+| Game page + 2 rating charts | `src/app/playtest/page.tsx`, `src/components/playtest/PlaytestGame.tsx` | Done, tested end to end (`/playtest`, `?v=A`/`?v=B` forces a build, `?debug` exposes `window.__game`) |
 | Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/` (see Screens) | Done: four screens (`/monitor`, `?key=` for admin). Frontend team: polish |
 | Pitch | slides, demo script, backup video | To do |
 
@@ -114,7 +114,7 @@ page, surface, muted, line, ink, gold, ember, clean, warn, bad; Cinzel display f
 
 **Player side (`/`, `components/home/HomeStage.tsx`):** two games start together and stop after 15 s
 (`HOME_PLAY_MS` in `lib/playtest/roster.ts`): a real player on build B and one simulated build A
-player replayed in 3D, then the 4 questions. A time-up is the `timeout` event, not `quit`, so it
+player replayed in 3D, then the 2 ratings. A time-up is the `timeout` event, not `quit`, so it
 isn't scored as giving up or counted against completion. QR bottom right opens `/playtest`
 (no time limit). On phones the game is always horizontal (turned in CSS if the phone is upright)
 with a control bar at the bottom, and `/` sends phones straight to `/playtest`.

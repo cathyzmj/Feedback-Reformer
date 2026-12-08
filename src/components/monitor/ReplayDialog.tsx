@@ -50,11 +50,13 @@ function SaidDid({ run }: { run: RunSummary }) {
         <p className="text-slate-600">Said</p>
         {run.answers ? (
           <>
-            <p className="mt-0.5 text-slate-900">
-              &ldquo;{EASE_LABELS[run.answers.ease - 1]}&rdquo;
-              {run.answers.enjoy ? `, enjoyed it: ${ENJOY_LABELS[run.answers.enjoy - 1].toLowerCase()}` : ""}
-              {run.answers.hardest ? `, hardest part: ${HARDEST_LABELS[run.answers.hardest].toLowerCase()}` : ""}
-            </p>
+            {run.answers.ease !== undefined && (
+              <p className="mt-0.5 text-slate-900">
+                &ldquo;{EASE_LABELS[run.answers.ease - 1]}&rdquo;
+                {run.answers.enjoy ? `, enjoyed it: ${ENJOY_LABELS[run.answers.enjoy - 1].toLowerCase()}` : ""}
+                {run.answers.hardest ? `, hardest part: ${HARDEST_LABELS[run.answers.hardest].toLowerCase()}` : ""}
+              </p>
+            )}
             {(
               [
                 ["Hard (0–5)", run.answers.difficulty, String],

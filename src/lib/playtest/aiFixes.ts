@@ -73,7 +73,7 @@ function factsFor(s: PlaytestStats): string {
   const { A, B } = s.variants;
   const lines = [
     `Finished runs: ${s.totals.runs} (A ${A.runs}, B ${B.runs}).`,
-    `Average clear time: A ${secs(A.avgDurationMs)}, B ${secs(B.avgDurationMs)}. B is ${s.frictionReductionPct ?? 0}% faster.`,
+    `Median clear time: A ${secs(A.avgDurationMs)}, B ${secs(B.avgDurationMs)}. B is ${s.frictionReductionPct ?? 0}% faster.`,
     `Finished the level: A ${pct(A.completionRate)}, B ${pct(B.completionRate)}.`,
     `Wasted movement (path redundancy): A ${pct(A.avgRedundancy)}, B ${pct(B.avgRedundancy)}.`,
     `Time on each step, A vs B: find crate ${secs(A.avgNodeMs.discovery)} vs ${secs(B.avgNodeMs.discovery)}; start pushing ${secs(A.avgNodeMs.affordance)} vs ${secs(B.avgNodeMs.affordance)}; plate to crossing ${secs(A.avgNodeMs.mechanics)} vs ${secs(B.avgNodeMs.mechanics)}; reach the star ${secs(A.avgNodeMs.progression)} vs ${secs(B.avgNodeMs.progression)}.`,
@@ -86,7 +86,7 @@ function factsFor(s: PlaytestStats): string {
   const e = s.saidVsDid;
   if (e.rawEase !== null && e.cleanEase !== null && e.didEase !== null) {
     lines.push(
-      `Survey "How easy was it to figure out what to do?" (out of 5): all answers ${e.rawEase.toFixed(1)}, clean answers ${e.cleanEase.toFixed(1)}, behaviour-based ${e.didEase.toFixed(1)}. ${e.inconsistent} players said easy but struggled; ${e.careless} rushed the questions.`,
+      `How easy players' difficulty ratings make the level sound (out of 5): all answers ${e.rawEase.toFixed(1)}, clean answers ${e.cleanEase.toFixed(1)}, behaviour-based ${e.didEase.toFixed(1)}. ${e.inconsistent} players rated it easy but struggled; ${e.careless} rushed the ratings.`,
     );
   }
   const said = (v: Variant) => SECTIONS.map((x) => (s.ratings[v].sections[x.id] === null ? "" : `${x.label.toLowerCase()} ${signed(s.ratings[v].sections[x.id]!, 1)}`)).filter(Boolean).join("; ");

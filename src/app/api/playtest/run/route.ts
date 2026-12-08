@@ -17,7 +17,7 @@ const Body = z.object({
     .max(2000),
   answers: z
     .object({
-      ease: score,
+      ease: score.optional(),
       enjoy: score.optional(),
       difficulty: z.object({ crate: hard, push: hard, cross: hard, star: hard }).partial().optional(),
       sections: z.object({ crate: rating, push: rating, cross: rating, star: rating }).partial().optional(),

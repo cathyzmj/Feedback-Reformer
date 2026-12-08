@@ -2,7 +2,7 @@
 
 // Screen 1: twenty players replaying at once (rows 1-2 build A, rows 3-4 build B)
 // with a shared clock, or the full list. The right column is the data arriving as
-// that clock runs: counters on top, then every event as it happens.
+// that clock runs, in two equal halves: the numbers, then every event as it happens.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
@@ -37,7 +37,7 @@ function lineUp(runs: RunSummary[], variant: Variant, liveId: string | null, myI
 }
 
 function tally(rs: RunSummary[], t: number) {
-  let time = 0;
+  const times: number[] = [];
   let stuck = 0;
   let stuckNow = 0;
   let done = 0;
@@ -45,14 +45,17 @@ function tally(rs: RunSummary[], t: number) {
   for (const r of rs) {
     const a = r.analysis;
     if (!a) continue;
-    time += Math.min(t, a.durationMs);
+    times.push(Math.min(t, a.durationMs));
     const bs = stuckBadges(r);
     stuck += bs.filter((b) => b.t0 <= t).length;
     if (t < a.durationMs && bs.some((b) => b.t0 <= t && t <= b.t1)) stuckNow++;
     if (a.completed && a.durationMs <= t) done++;
     falls += r.events.filter((e) => e.type === "fall" && e.t <= t).length;
   }
-  return { n: rs.length, mean: rs.length ? time / rs.length : 0, stuck, stuckNow, done, falls };
+  times.sort((x, y) => x - y);
+  const mid = times.length >> 1;
+  const typical = !times.length ? 0 : times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2; // median
+  return { n: rs.length, typical, stuck, stuckNow, done, falls };
 }
 
 export default function Wall({ runs, liveId, myId, onOpen }: { runs: RunSummary[]; liveId: string | null; myId: string | null; onOpen: Open }) {
@@ -136,7 +139,7 @@ export default function Wall({ runs, liveId, myId, onOpen }: { runs: RunSummary[
   const a = tally(counted.A.map((e) => e.run), clock);
   const b = tally(counted.B.map((e) => e.run), clock);
   const rows: [string, string, string][] = [
-    ["Mean time in level", secs(a.mean), secs(b.mean)],
+    ["Typical time in level", secs(a.typical), secs(b.typical)],
     ["Times stuck", String(a.stuck), String(b.stuck)],
     ["Stuck right now", String(a.stuckNow), String(b.stuckNow)],
     ["Reached the star", `${a.done}/${a.n}`, `${b.done}/${b.n}`],
@@ -264,9 +267,9 @@ export default function Wall({ runs, liveId, myId, onOpen }: { runs: RunSummary[
       </section>
 
       <aside className="flex min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface lg:min-h-0">
-        <div className="border-b border-line p-3">
+        <div className="flex min-h-0 flex-col border-b border-line p-3 lg:flex-1 lg:basis-0">
           <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-            <p className="text-sm font-semibold">Live numbers</p>
+            <p className="text-base font-semibold">Live numbers</p>
             <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Which players the numbers count">
               <button className={pill(scope === "all")} aria-pressed={scope === "all"} onClick={() => setScope("all")}>
                 All players
@@ -276,38 +279,46 @@ export default function Wall({ runs, liveId, myId, onOpen }: { runs: RunSummary[
               </button>
             </div>
           </div>
-          <table className="w-full tabular-nums">
-            <thead>
-              <tr className="text-xs">
-                <th />
-                <th className="w-24 text-right font-bold text-ember">A</th>
-                <th className="w-24 text-right font-bold text-clean">B</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(([label, x, y], i) => (
-                <tr key={label} className="border-t border-line">
-                  <th className="py-1 text-left text-xs font-normal text-slate-600">{label}</th>
-                  <td className={`text-right font-bold text-ember ${i < 2 ? "text-2xl" : "text-base"}`}>{x}</td>
-                  <td className={`text-right font-bold text-clean ${i < 2 ? "text-2xl" : "text-base"}`}>{y}</td>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <table className="h-full w-full tabular-nums">
+              <thead>
+                <tr className="text-sm">
+                  <th />
+                  <th className="w-32 text-right font-bold text-ember">A</th>
+                  <th className="w-32 text-right font-bold text-clean">B</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map(([label, x, y], i) => {
+                  // sized by screen height, so the five rows fill their half
+                  const size = i < 2 ? "text-[clamp(1.75rem,5.5vh,3.25rem)]" : "text-[clamp(1.25rem,3.5vh,2rem)]";
+                  return (
+                    <tr key={label} className="border-t border-line">
+                      <th className="py-1 text-left text-sm font-normal text-slate-700">{label}</th>
+                      <td className={`text-right font-bold leading-none text-ember ${size}`}>{x}</td>
+                      <td className={`text-right font-bold leading-none text-clean ${size}`}>{y}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-        <p className="px-3 pt-2 text-xs font-semibold text-slate-600">As it happens · players on screen</p>
-        <ul className="min-h-0 flex-1 overflow-y-auto px-1 pb-2 pt-1">
-          {feed.length === 0 && <li className="px-2 py-1 text-xs text-slate-500">Waiting for the first moves…</li>}
-          {feed.map((x) => (
-            <li key={`${x.run.id}-${x.t}-${x.text}`}>
-              <button onClick={() => onOpen(x.run.id, Math.max(0, x.t - 2000))} className="grid w-full grid-cols-[3rem_2.5rem_minmax(0,1fr)] gap-2 rounded px-2 py-0.5 text-left text-xs hover:bg-muted">
-                <span className="tabular-nums text-slate-500">{secs(x.t)}</span>
-                <b className={x.run.variant === "A" ? "text-ember" : "text-clean"}>{x.label}</b>
-                <span className={x.bad ? "font-semibold text-bad" : "text-slate-700"}>{x.text}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="flex min-h-0 flex-1 basis-0 flex-col">
+          <p className="px-3 pt-2 text-xs font-semibold text-slate-600">As it happens · players on screen</p>
+          <ul className="min-h-0 flex-1 overflow-y-auto px-1 pb-2 pt-1">
+            {feed.length === 0 && <li className="px-2 py-1 text-xs text-slate-500">Waiting for the first moves…</li>}
+            {feed.map((x) => (
+              <li key={`${x.run.id}-${x.t}-${x.text}`}>
+                <button onClick={() => onOpen(x.run.id, Math.max(0, x.t - 2000))} className="grid w-full grid-cols-[3rem_2.5rem_minmax(0,1fr)] gap-2 rounded px-2 py-0.5 text-left text-xs hover:bg-muted">
+                  <span className="tabular-nums text-slate-500">{secs(x.t)}</span>
+                  <b className={x.run.variant === "A" ? "text-ember" : "text-clean"}>{x.label}</b>
+                  <span className={x.bad ? "font-semibold text-bad" : "text-slate-700"}>{x.text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       </aside>
     </div>
   );

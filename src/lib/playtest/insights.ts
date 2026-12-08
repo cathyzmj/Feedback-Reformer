@@ -2,7 +2,7 @@
 // recommendations and a verdict. Pure function, no I/O.
 
 import { FRICTION } from "./detect";
-import { reachedSections, SECTIONS, signed } from "./questions";
+import { reachedSections, SECTIONS, signed, statedEase, statedEnjoyment } from "./questions";
 import { simUnreliable } from "./simulate";
 import type {
   BadgeType,
@@ -20,6 +20,13 @@ const NODES: NodeId[] = ["discovery", "affordance", "mechanics", "progression"];
 const BADGES: BadgeType[] = [...FRICTION, "FAST_PROGRESSION"];
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+// Times use the median: one tab left open for half an hour mustn't flip the verdict
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+};
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const secs = (ms: number | null) => (ms === null ? "n/a" : `${(ms / 1000).toFixed(1)}s`);
 
@@ -29,7 +36,7 @@ function variantInsight(variant: Variant, runs: RunSummary[]): VariantInsight {
   // Runs cut off by the 15 s demo clock don't count for or against completion
   const judged = rs.filter((r) => r.analysis!.completed || !r.events.some((e) => e.type === "timeout"));
   const avgNodeMs = Object.fromEntries(
-    NODES.map((n) => [n, mean(rs.map((r) => r.analysis!.nodeMs[n]).filter((v): v is number => v !== null))]),
+    NODES.map((n) => [n, median(rs.map((r) => r.analysis!.nodeMs[n]).filter((v): v is number => v !== null))]),
   ) as Record<NodeId, number | null>;
   const badgeRate = Object.fromEntries(
     BADGES.map((b) => [b, rs.length ? rs.filter((r) => r.analysis!.badges.some((x) => x.type === b)).length / rs.length : 0]),
@@ -38,7 +45,7 @@ function variantInsight(variant: Variant, runs: RunSummary[]): VariantInsight {
     variant,
     runs: rs.length,
     completionRate: judged.length ? done.length / judged.length : 0,
-    avgDurationMs: mean(done.map((r) => r.analysis!.durationMs)),
+    avgDurationMs: median(done.map((r) => r.analysis!.durationMs)),
     avgNodeMs,
     badgeRate,
     avgRedundancy: mean(rs.map((r) => r.analysis!.pathRedundancy)) ?? 0,
@@ -56,7 +63,7 @@ function ratingInsight(variant: Variant, clean: RunSummary[]): RatingInsight {
         mean(rs.filter((r) => reachedSections(r.events).includes(s.id)).map((r) => r.answers![field]?.[s.id]).filter((v): v is number => v !== undefined)),
       ]),
     ) as RatingInsight["sections"];
-  const enjoy = mean(rs.map((r) => r.answers!.enjoy).filter((v): v is number => v !== undefined));
+  const enjoy = mean(rs.map((r) => statedEnjoyment(r.answers!)).filter((v): v is number => v !== null));
   return { answers: rs.length, enjoy, sections: perPart("sections"), difficulty: perPart("difficulty") };
 }
 
@@ -95,9 +102,10 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
 
   const answered = finished.filter((r) => r.answers);
   const clean = answered.filter((r) => r.analysis!.clean);
+  const meanEase = (rs: RunSummary[]) => mean(rs.map((r) => statedEase(r.answers!)).filter((v): v is number => v !== null));
   const saidVsDid = {
-    rawEase: mean(answered.map((r) => r.answers!.ease)),
-    cleanEase: mean(clean.map((r) => r.answers!.ease)),
+    rawEase: meanEase(answered),
+    cleanEase: meanEase(clean),
     didEase: mean(finished.map((r) => r.analysis!.didEase)),
     inconsistent: answered.filter((r) => r.analysis!.inconsistent).length,
     careless: answered.filter((r) => r.analysis!.careless).length,
@@ -147,7 +155,7 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
       priority: "P2",
       title: "Don't trust the raw ease rating",
       action: "Decide on the clean rating and the behaviour data, not the raw survey average.",
-      evidence: `All answers say ${saidVsDid.rawEase.toFixed(1)}/5 easy; clean answers say ${saidVsDid.cleanEase.toFixed(1)}/5. ${saidVsDid.inconsistent} players said "easy" but played like it was hard.`,
+      evidence: `All ratings put ease at ${saidVsDid.rawEase.toFixed(1)}/5; clean ratings at ${saidVsDid.cleanEase.toFixed(1)}/5. ${saidVsDid.inconsistent} players rated it easy but played like it was hard.`,
       badge: null,
       severity: Math.min(1, (saidVsDid.rawEase - saidVsDid.cleanEase) / 2),
     });
@@ -213,7 +221,11 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
   else if (B.completionRate < 0.6) verdict = { label: "Rework", reason: `Even with hints only ${pct(B.completionRate)} finish the level.` };
   else if ((frictionReductionPct ?? 0) >= 20 && B.completionRate >= A.completionRate && bWorst < 0.3)
     verdict = { label: "Ship B", reason: `B is ${frictionReductionPct}% faster to clear and ${pct(B.completionRate)} finish (A: ${pct(A.completionRate)}).` };
-  else verdict = { label: "Tweak", reason: `B helps (${frictionReductionPct ?? 0}% faster) but friction remains in ${pct(bWorst)} of B runs.` };
+  else {
+    const p = frictionReductionPct ?? 0;
+    const speed = p > 0 ? `B is ${p}% faster to clear` : p < 0 ? `B is ${-p}% slower to clear` : "B clears no faster than A";
+    verdict = { label: "Tweak", reason: `${speed}, and friction remains in ${pct(bWorst)} of B runs.` };
+  }
 
   const live = runs.filter((r) => r.live && r.source === "real" && Date.now() - Date.parse(r.updatedAt) < 20000);
 

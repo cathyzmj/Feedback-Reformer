@@ -1,7 +1,7 @@
 "use client";
 
 // Game page: assign A/B, play the 3D level (engine.ts), stream telemetry to the
-// server every 2 s so the monitor can follow live, then ask 4 questions.
+// server every 2 s so the monitor can follow live, then ask for 2 ratings.
 //
 // UI rule: everything in this file is the same for build A and build B. The only
 // differences between the builds live in the level itself (engine.ts), so the
@@ -221,8 +221,7 @@ export default function PlaytestGame() {
               <div className="space-y-5 text-center">
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-800">Playtest · build {run.variant}</p>
-                  <h1 className="font-display text-3xl font-bold text-slate-900">Skyward Courtyard</h1>
-                  <p className="text-slate-700">Find a way to reach the star. There&apos;s no time limit. Play how you normally would.</p>
+                  <p className="text-lg text-slate-800">Find a way to reach the star. There&apos;s no time limit. Play how you normally would.</p>
                 </div>
 
                 <p className="hidden rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 pointer-coarse:block">
@@ -241,7 +240,7 @@ export default function PlaytestGame() {
                 </div>
 
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                  About a minute to play, then <b>4 quick questions</b>.
+                  About a minute to play, then <b>2 quick ratings</b>.
                 </p>
 
                 {device === "no-webgl" && !error && (
@@ -267,7 +266,7 @@ export default function PlaytestGame() {
                 <div className="text-center">
                   <p className="font-display text-2xl font-bold text-slate-900">{finished ? "★ Star collected!" : "Run ended"}</p>
                   <p className="mt-1 text-sm text-slate-600">
-                    {finished ? "Nice. Four quick questions and you're done." : "No problem. Four quick questions and you're done."}
+                    {finished ? "Nice. Two quick ratings and you're done." : "No problem. Two quick ratings and you're done."}
                   </p>
                 </div>
 
@@ -282,15 +281,15 @@ export default function PlaytestGame() {
                   <div className="grid grid-cols-2 gap-3">
                     <Stat label="Your time" value={result.completed ? `${(result.durationMs / 1000).toFixed(1)}s` : "Not finished"} />
                     <Stat
-                      label="Average on this build"
+                      label="Typical on this build"
                       value={avgMs !== null ? `${(avgMs / 1000).toFixed(1)}s` : "…"}
                       note={
                         result.completed && avgMs !== null
                           ? Math.abs(result.durationMs - avgMs) < 1000
-                            ? "Right on the average"
+                            ? "Right about typical"
                             : result.durationMs < avgMs
-                              ? "You were faster than average"
-                              : "Most players find this level tricky"
+                              ? "You were faster than most"
+                              : "Most players were quicker"
                           : undefined
                       }
                     />

@@ -50,18 +50,19 @@ export interface Badge {
   detail: string; // e.g. "3.4s near crate, no push"
 }
 
-// The 4 questions after the level (labels in questions.ts)
+// The 2 rating charts after the level (labels in questions.ts)
 export type SectionId = "crate" | "push" | "cross" | "star"; // in the order players meet them
-export type HardestPart = SectionId | "nothing"; // old question, only on runs saved before the chart
+export type HardestPart = SectionId | "nothing"; // old question, only on runs saved before the charts
 
 export interface StatedAnswers {
-  ease: number; // Q1 1-5 "How easy was it to figure out what to do?"
-  enjoy?: number; // Q2 1-5 "Overall, how much did you enjoy this level?"
-  difficulty?: Partial<Record<SectionId, number>>; // Q3 "Which part was hardest?" 0..5 per part, 5 = very hard
-  sections?: Partial<Record<SectionId, number>>; // Q4 enjoyment per part, -5..+5, 0 = neutral
-  hardest?: HardestPart; // old runs only
-  replay?: number; // old runs only
-  answerMs: number; // total time spent answering all four
+  difficulty?: Partial<Record<SectionId, number>>; // "Which part was hardest?" 0..5 per part, 5 = very hard
+  sections?: Partial<Record<SectionId, number>>; // enjoyment per part, -5..+5, 0 = neutral
+  // Only on older runs, when they were asked directly:
+  ease?: number; // 1-5
+  enjoy?: number; // 1-5
+  hardest?: HardestPart;
+  replay?: number; // 1-5
+  answerMs: number; // total time spent answering
 }
 
 export interface RunAnalysis {
@@ -116,8 +117,8 @@ export interface VariantInsight {
   variant: Variant;
   runs: number;
   completionRate: number; // 0..1
-  avgDurationMs: number | null; // completed runs only
-  avgNodeMs: Record<NodeId, number | null>;
+  avgDurationMs: number | null; // median, completed runs only
+  avgNodeMs: Record<NodeId, number | null>; // median per step
   badgeRate: Record<BadgeType, number>; // share of runs with at least one
   avgRedundancy: number;
   avgFalls: number;
@@ -125,7 +126,7 @@ export interface VariantInsight {
 
 export interface RatingInsight {
   answers: number;
-  enjoy: number | null; // mean 1-5
+  enjoy: number | null; // mean of each player's part ratings, -5..+5
   sections: Record<SectionId, number | null>; // mean enjoyment -5..+5, from players who reached that part
   difficulty: Record<SectionId, number | null>; // mean 0..5, same players
 }

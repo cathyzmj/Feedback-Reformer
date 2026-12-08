@@ -14,6 +14,7 @@ import FixesView from "./FixesView";
 import { fetcher, pct, secs } from "./labels";
 import ReplayDialog from "./ReplayDialog";
 import Wall from "./Wall";
+import { signed } from "@/lib/playtest/questions";
 
 type Source = "all" | "sim" | "real";
 const TABS = [
@@ -92,7 +93,7 @@ export default function Monitor() {
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
         <div className="flex items-baseline gap-3">
           <h1 className="font-wordmark text-[28px] uppercase leading-none tracking-[-0.01em] text-gold-ink">Breadcrumb</h1>
-          <p className="hidden text-sm text-slate-600 md:block">Studio monitor · Skyward Courtyard</p>
+          <p className="hidden text-sm text-slate-600 md:block">Studio monitor</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Which runs to include">
@@ -145,7 +146,7 @@ export default function Monitor() {
             key={id}
             href={`#${id}`}
             aria-current={tab === id ? "page" : undefined}
-            className={`border-t-4 px-2 py-2.5 text-center text-xs font-semibold sm:text-sm ${tab === id ? "border-gold bg-gold-soft/40 text-ink" : "border-transparent text-slate-500 hover:text-slate-900"}`}
+            className={`min-w-0 break-words border-t-4 px-1 py-2.5 text-center text-[11px] font-semibold sm:px-2 sm:text-sm ${tab === id ? "border-gold bg-gold-soft/40 text-ink" : "border-transparent text-slate-500 hover:text-slate-900"}`}
           >
             <span className="mr-1.5 tabular-nums">{i + 1}</span>
             {label}
@@ -168,41 +169,65 @@ export default function Monitor() {
 }
 
 /** Screen 4: ship, tweak or rework, and what to do next. */
+/** Screen 4: the call, the numbers behind it, and what to do next. Set in the wordmark face. */
 function Verdict({ stats }: { stats: PlaytestStats }) {
   const { A, B } = stats.variants;
   const v = stats.verdict;
-  const tone = v.label === "Ship B" ? "border-clean/50 bg-clean/10" : v.label === "Rework" ? "border-bad/50 bg-bad/10" : "border-warn/50 bg-warn/10";
+  const tone = v.label === "Ship B" ? "text-gold-ink" : v.label === "Rework" ? "text-bad" : "text-warn";
+  const score = (n: number | null) => (n === null ? "–" : signed(n, 1));
+  const rows = [
+    ["Typical clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
+    ["Finished the level", pct(A.completionRate), pct(B.completionRate)],
+    ["Enjoyment, −5 to +5", score(stats.ratings.A.enjoy), score(stats.ratings.B.enjoy)],
+    ["Wasted movement", pct(A.avgRedundancy), pct(B.avgRedundancy)],
+  ];
   return (
-    <div className="space-y-6">
-      <div className={`rounded-2xl border p-8 ${tone}`}>
-        <p className="text-sm text-slate-600">Final recommendation</p>
-        <p className="font-display text-5xl font-bold">{v.label}</p>
-        <p className="mt-2 text-lg text-slate-800">{v.reason}</p>
-        <dl className="mt-6 flex flex-wrap gap-x-12 gap-y-3">
-          {[
-            ["Clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
-            ["Finished", pct(A.completionRate), pct(B.completionRate)],
-            ["Players tested", String(A.runs), String(B.runs)],
-          ].map(([label, a, b]) => (
-            <div key={label}>
-              <dt className="text-sm text-slate-600">{label}</dt>
-              <dd className="text-2xl font-bold tabular-nums">
-                <span className="text-ember">{a}</span>
-                <span className="mx-2 text-base font-normal text-slate-500">{label === "Players tested" ? "+" : "→"}</span>
-                <span className="text-clean">{b}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <div>
-        <h2 className="font-display text-xl font-bold">Next steps</h2>
-        <ol className="mt-2 list-decimal space-y-2 pl-5 text-slate-800">
-          {v.nextSteps.map((s) => (
-            <li key={s}>{s}</li>
+    <div className="mx-auto grid min-h-full max-w-6xl content-center gap-x-16 gap-y-10 py-6 lg:grid-cols-2">
+      <section>
+        <p className="text-sm font-semibold text-slate-600">Final recommendation</p>
+        <h2 className={`mt-2 font-wordmark text-6xl uppercase leading-none tracking-[-0.01em] sm:text-7xl ${tone}`}>{v.label}</h2>
+        <p className="mt-4 text-xl text-balance text-slate-800">{v.reason}</p>
+
+        <table className="mt-8 w-full tabular-nums">
+          <thead>
+            <tr className="border-b-2 border-ink text-sm">
+              <td />
+              <th scope="col" className="pb-2 text-right font-semibold text-ember">A · no hints</th>
+              <th scope="col" className="pb-2 text-right font-semibold text-clean">B · hints</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, a, b]) => (
+              <tr key={label} className="border-b border-line">
+                <th scope="row" className="py-3 text-left font-normal text-slate-700">{label}</th>
+                <td className="py-3 text-right text-xl text-slate-600">{a}</td>
+                <td className="py-3 text-right text-2xl font-bold">{b}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-sm text-slate-600">
+          From {stats.totals.runs} finished runs ({stats.source === "all" ? "simulated and real" : stats.source === "sim" ? "simulated" : "real"} players).{" "}
+          {stats.totals.flagged} unreliable answers are left out of the ratings.
+        </p>
+      </section>
+
+      <section>
+        <h3 className="font-wordmark text-2xl uppercase tracking-[-0.01em] text-gold-ink">Next steps</h3>
+        <ol className="mt-4 space-y-3">
+          {v.nextSteps.map((step, i) => (
+            <li key={step} className="flex items-start gap-4 rounded-2xl border border-line bg-surface p-4">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-wordmark text-lg text-ink">
+                {i + 1}
+              </span>
+              <p className={`self-center text-slate-800 ${i === 0 ? "text-lg font-semibold" : ""}`}>{step}</p>
+            </li>
           ))}
         </ol>
-      </div>
+        <a href="#fixes" className="mt-4 inline-block text-sm font-semibold text-gold-ink underline underline-offset-4 hover:text-ink">
+          See the evidence for each fix
+        </a>
+      </section>
     </div>
   );
 }

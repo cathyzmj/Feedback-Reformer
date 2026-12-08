@@ -3,7 +3,7 @@
 // Player side. Two games start together and stop after 15 s:
 //   left  = a real player on build B (hints), playing with the keyboard
 //   right = one of the 200 simulated players on build A (no hints), replayed in 3D
-// Breadcrumb's tags pop up on both as they're detected. Then the real player answers 4 questions.
+// Breadcrumb's tags pop up on both as they're detected. Then the real player gives 2 ratings.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -149,7 +149,7 @@ export default function HomeStage() {
       <header className="flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
           <h1 className="font-wordmark text-[28px] uppercase leading-none tracking-[-0.01em] text-gold-ink">Breadcrumb</h1>
-          <span className="hidden text-sm text-slate-600 sm:inline">Player side · Skyward Courtyard playtest</span>
+          <span className="hidden text-sm text-slate-600 sm:inline">Player side</span>
         </div>
         <Link href="/monitor" className="rounded-full border border-line bg-surface px-4 py-1.5 text-sm font-semibold text-slate-800 hover:border-gold">
           Studio monitor →
@@ -175,7 +175,7 @@ export default function HomeStage() {
           )}
           {(phase === "questions" || phase === "sending") && (
             <Veil wide>
-              <p className="mb-2 text-left text-sm font-semibold text-slate-700">{timeUp ? "Time's up. " : ""}4 quick questions</p>
+              <p className="mb-2 text-left text-sm font-semibold text-slate-700">{timeUp ? "Time's up. " : ""}2 quick ratings</p>
               <Questions reached={reached} sending={phase === "sending"} onSubmit={submit} />
             </Veil>
           )}

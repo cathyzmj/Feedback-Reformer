@@ -1,7 +1,7 @@
-// The 4 questions shown after the level. Shared by the game pages and the
+// The 2 rating charts shown after the level. Shared by the game pages and the
 // monitor (to print answers in words).
 
-import type { EventType, HardestPart, NodeId, SectionId } from "./types";
+import type { EventType, HardestPart, NodeId, SectionId, StatedAnswers } from "./types";
 
 export const EASE_LABELS = ["Very hard", "Hard", "OK", "Easy", "Very easy"]; // 1-5
 export const ENJOY_LABELS = ["Not at all", "Not much", "It was OK", "Quite a lot", "Loved it"]; // 1-5
@@ -20,7 +20,22 @@ export const reachedSections = (events: { type: EventType }[]): SectionId[] =>
 /** -5..+5 with its sign, for printing. */
 export const signed = (n: number, digits = 0) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}`;
 
-// Asked before the chart replaced it; kept to print older runs
+const average = (r: Partial<Record<SectionId, number>> | undefined) => {
+  const v = Object.values(r ?? {});
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+
+/** How easy they made it sound, 1-5: from the difficulty bars (0 → 5, 5 → 1). Older runs were asked directly. */
+export function statedEase(a: StatedAnswers): number | null {
+  if (a.ease !== undefined) return a.ease;
+  const hard = average(a.difficulty);
+  return hard === null ? null : 5 - hard * 0.8;
+}
+
+/** Their average enjoyment across the parts, -5..+5. */
+export const statedEnjoyment = (a: StatedAnswers) => average(a.sections);
+
+// Asked on older runs, kept to print them
 export const HARDEST_LABELS: Record<HardestPart, string> = {
   crate: "Finding the crate",
   push: "Working out the crate could be pushed",
@@ -30,8 +45,6 @@ export const HARDEST_LABELS: Record<HardestPart, string> = {
 };
 
 export const QUESTIONS = [
-  { id: "ease", prompt: "How easy was it to figure out what to do?" },
-  { id: "enjoy", prompt: "Overall, how much did you enjoy this level?" },
   { id: "difficulty", prompt: "Which part was hardest?" },
   { id: "sections", prompt: "How much did you enjoy each part?" },
 ] as const;

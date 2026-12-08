@@ -3,7 +3,7 @@
 
 import { BRIDGE, CRATE_START, IDEAL_PATH, NODE_TARGET_MS, PLATE, SPAWN, dist } from "./level";
 import type { Badge, BadgeType, EventType, GameEvent, NodeId, RunAnalysis, Sample, StatedAnswers } from "./types";
-import { SECTIONS } from "./questions";
+import { SECTIONS, statedEase } from "./questions";
 
 export const FRICTION: BadgeType[] = ["CAMERA_PAN_LOOP", "LOW_AFFORDANCE", "GEOMETRY_SNAG", "CAUSAL_DISCONNECT"];
 
@@ -235,11 +235,12 @@ export function analyzeRun({ samples, events, answers }: Input): RunAnalysis {
     // Calling a part hard (3+ of 5) where they really struggled counts as a thoughtful answer
     const frictionNodes = new Set(badges.filter((b) => FRICTION.includes(b.type)).map((b) => b.node));
     const named = SECTIONS.some((s) => frictionNodes.has(s.node) && (answers.difficulty?.[s.id] ?? 0) >= 3);
-    const saidEasy = answers.ease >= 4 && !named && (didEase <= 2.5 || friction >= 2);
+    const ease = statedEase(answers);
+    const saidEasy = ease !== null && ease >= 4 && !named && (didEase <= 2.5 || friction >= 2);
     const rated = Object.values(answers.difficulty ?? {});
     const saidNothing = friction >= 2 && rated.length > 0 && rated.every((v) => v <= 1);
     inconsistent = saidEasy || saidNothing;
-    if (saidEasy) flags.push(friction >= 2 ? `said ${answers.ease}/5 easy despite ${friction} stuck moments` : `said ${answers.ease}/5 easy, played like ${didEase}/5`);
+    if (saidEasy) flags.push(friction >= 2 ? `rated it easy despite ${friction} stuck moments` : `rated it easy, played like ${didEase}/5`);
     else if (saidNothing) flags.push(`said no part was hard, hit ${friction} stuck moments`);
   }
 

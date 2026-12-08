@@ -202,26 +202,18 @@ function simulateOne(i: number, variant: Variant, seed: number, now: number): Pl
   const struggled = base.didEase <= 3;
   const style: AnswerStyle = rnd() < 0.22 ? "careless" : rnd() < (struggled ? 0.3 : 0.1) ? "inflater" : "honest";
   let answers: StatedAnswers;
-  const clamp5 = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
   const reached = reachedSections(w.events);
   const rate = (score: (s: (typeof SECTIONS)[number]) => number, min = -5) =>
     Object.fromEntries(SECTIONS.filter((s) => reached.includes(s.id)).map((s) => [s.id, Math.max(min, Math.min(5, Math.round(score(s))))]));
-  if (style === "careless")
-    answers = { ease: rnd() < 0.8 ? 5 : 4, enjoy: 5, difficulty: rate(() => 0, 0), sections: rate(() => 5), answerMs: Math.round(900 + rnd() * 2900) };
-  else if (style === "inflater")
-    answers = { ease: 4 + Math.round(rnd()), enjoy: clamp5(4 + rnd()), difficulty: rate(() => rnd(), 0), sections: rate(() => 2 + rnd() * 3), answerMs: Math.round(4000 + rnd() * 6000) };
+  if (style === "careless") answers = { difficulty: rate(() => 0, 0), sections: rate(() => 5), answerMs: Math.round(900 + rnd() * 2900) };
+  else if (style === "inflater") answers = { difficulty: rate(() => rnd(), 0), sections: rate(() => 2 + rnd() * 3), answerMs: Math.round(4000 + rnd() * 6000) };
   else {
     // Honest players call the parts where they got stuck (or gave up) hard, and dislike them
     const stuck = new Set(base.badges.filter((b) => b.type !== "FAST_PROGRESSION").map((b) => b.node));
     if (!base.completed) stuck.add(SECTIONS[reached.length - 1].node);
-    const sections = rate((s) => (stuck.has(s.node) ? -3 : 3) + (rnd() - 0.5) * 3);
-    const values = Object.values(sections) as number[];
-    const average = values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
     answers = {
-      ease: clamp5(base.didEase - 0.6 + (rnd() - 0.5) * 1.4),
-      enjoy: clamp5(3 + average / 2 + (rnd() - 0.5)),
       difficulty: rate((s) => (stuck.has(s.node) ? 4 : 1) + (rnd() - 0.5) * 2, 0),
-      sections,
+      sections: rate((s) => (stuck.has(s.node) ? -3 : 3) + (rnd() - 0.5) * 3),
       answerMs: Math.round(2800 + rnd() * 10000),
     };
   }
