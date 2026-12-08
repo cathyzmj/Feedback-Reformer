@@ -10,15 +10,15 @@ export const BADGE_SHOW_MS = 2500;
 const CELL = 0.5; // draw resolution in world units (half tiles)
 
 const TILE_COLORS: Record<TileKind, [string, string]> = {
-  floor: ["#efe8dc", "#e7dfd1"],
-  island: ["#efe8dc", "#e7dfd1"],
-  void: ["#cfe2f3", "#c8ddf0"],
-  bridge: ["#d9c9a6", "#d2c19c"],
-  dais: ["#dcd2bf", "#d5cab6"],
-  ramp: ["#c9bb98", "#c3b592"],
-  pillar: ["#8f8673", "#8f8673"],
-  decor: ["#c6bba8", "#beb3a0"],
-  plate: ["#7fd8c0", "#7fd8c0"],
+  floor: ["#8fd16a", "#86c962"],
+  island: ["#8fd16a", "#86c962"],
+  void: ["#a9dcff", "#a2d7fc"],
+  bridge: ["#c29357", "#b88a4e"],
+  dais: ["#77c24f", "#70ba49"],
+  ramp: ["#c29357", "#b88a4e"],
+  pillar: ["#6b4a2b", "#6b4a2b"],
+  decor: ["#9a9a9a", "#8e8e8e"],
+  plate: ["#c4c4c4", "#c4c4c4"],
 };
 
 export type DrawableRun = Pick<PlayRun, "variant" | "samples" | "events" | "analysis">;
@@ -138,9 +138,9 @@ export function drawRun(g: CanvasRenderingContext2D, run: DrawableRun, t: number
   // crate
   const cx = Math.round((now.cx - 0.5) * tile);
   const cz = Math.round((now.cz - 0.5) * tile);
-  g.fillStyle = run.variant === "A" ? "#d6ccbb" : "#b58553";
+  g.fillStyle = run.variant === "A" ? "#9a9a9a" : "#f6c431";
   g.fillRect(cx, cz, tile, tile);
-  g.strokeStyle = run.variant === "A" ? "#bdb19c" : "#6f4a2a";
+  g.strokeStyle = run.variant === "A" ? "#7a7a7a" : "#b8860b";
   g.lineWidth = Math.max(1.5, 3 * k);
   g.strokeRect(cx + 2 * k, cz + 2 * k, tile - 4 * k, tile - 4 * k);
 
@@ -150,7 +150,7 @@ export function drawRun(g: CanvasRenderingContext2D, run: DrawableRun, t: number
   const ps = Math.max(6, Math.round(16 * k));
   g.fillStyle = "#3b2a3a";
   g.fillRect(px - ps / 2, pz - ps / 2, ps, ps);
-  g.fillStyle = now.y > 0.3 ? "#ffd1e4" : "#f4a7c8";
+  g.fillStyle = now.y > 0.3 ? "#ffb27a" : "#e8733a";
   g.fillRect(px - ps / 2 + 2, pz - ps / 2 + 2, ps - 4, ps - 4);
 
   // Key points so far: a downward triangle whose tip is on the spot (drawn over the crate and player)

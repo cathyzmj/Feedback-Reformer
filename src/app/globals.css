@@ -40,3 +40,8 @@ body {
 .glow-gold {
   box-shadow: 0 0 0 1px #d99a0666, 0 0 24px #f5c45188;
 }
+
+@keyframes fadein {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}

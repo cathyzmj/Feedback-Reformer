@@ -14,7 +14,6 @@ import { EASE_LABELS, HARDEST_LABELS, QUESTIONS, REPLAY_LABELS } from "@/lib/pla
 import { HOME_PLAY_MS, LAST_REAL_RUN_KEY, pickFeatured } from "@/lib/playtest/roster";
 import type { AssignRunResponse, Badge, HardestPart, PlayRun, RunAnalysis, RunSummary, SaveRunRequest, StatedAnswers } from "@/lib/playtest/types";
 import { createGame, type GameHandle } from "../playtest/engine";
-import { Choice } from "../playtest/PlaytestGame";
 import TouchPad from "../playtest/TouchPad";
 
 type Phase = "loading" | "ready" | "playing" | "questions" | "sending" | "done";
@@ -324,5 +323,39 @@ function Veil({ children, wide }: { children: React.ReactNode; wide?: boolean })
     <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#cfe2f3]/70 p-3 backdrop-blur-sm">
       <div className={`w-full rounded-2xl border border-gold/40 bg-white/95 p-4 text-center shadow-xl ${wide ? "max-w-md" : "max-w-sm"}`}>{children}</div>
     </div>
+  );
+}
+
+function Choice<T extends string | number>({
+  prompt,
+  options,
+  value,
+  onChange,
+  column,
+}: {
+  prompt: string;
+  options: [T, string][];
+  value: T | null;
+  onChange: (v: T) => void;
+  column?: boolean;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-2 font-medium">{prompt}</legend>
+      <div className={column ? "grid gap-1.5" : "grid grid-cols-5 gap-1.5"}>
+        {options.map(([v, label]) => (
+          <button
+            key={String(v)}
+            type="button"
+            onClick={() => onChange(v)}
+            className={`rounded-lg border px-2 py-2 text-xs transition ${
+              value === v ? "border-amber-500 bg-amber-100 font-semibold text-amber-900" : "border-slate-200 bg-white hover:border-amber-300"
+            } ${column ? "text-left text-sm" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
