@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Questline
 
-## Getting Started
+Beta-test surveys that play like a quest. Players earn rewards module by module (saved as they go),
+and every response gets an explainable **effort score** so the studio only acts on answers people actually thought about.
 
-First, run the development server:
+Built for the *Build the Case* hackathon. The plan is in `../build-the-case-plan-v2.md`.
+
+## Run it
 
 ```bash
+npm install
+cp .env.example .env.local   # optional: works with no keys (local JSON store + offline analysis)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| URL | What |
+|---|---|
+| `/s` | Entry link: alternates A/B. `/s?v=B` forces Questline (use this for the judges' QR code) |
+| `/play/b` | Variant B: quest map, one question per screen, reward + save after each module |
+| `/play/a` | Variant A (control): one long plain page, reward only at the end |
+| `/dashboard` | Studio dashboard: live feed, **Clean data** toggle, A/B, detector accuracy, AI recommendations, QR |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+On the dashboard, click **Seed 200 simulated** to load the simulated players, then flip **Clean data**.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deploy (Vercel + Supabase)
 
-## Learn More
+1. Supabase → new project → SQL editor → run `supabase/schema.sql`.
+2. Vercel → import this repo → add env vars `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENROUTER_API_KEY`,
+   `OPENROUTER_MODEL`, `ADMIN_KEY` (and optionally `NEXT_PUBLIC_SITE_URL`).
+3. Open `/dashboard?key=YOUR_ADMIN_KEY` and seed simulated players.
 
-To learn more about Next.js, take a look at the following resources:
+Without the Supabase vars the app falls back to `.data/db.json`, which works locally but **does not persist on Vercel**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How it works
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Effort score** (`src/lib/scoring.ts`): starts at 100. Speeding (< 2 s/question in a module) −25, straight-lining (all ratings equal) −25,
+  failed attention check −40, lazy open answer (< 5 chars) −15, AI off-topic / inconsistent −15 each.
+  ≥ 75 careful (unlocks the bonus chest) · 50–74 check · < 50 low (excluded from clean results).
+  The base reward is always paid. Rewards depend on effort, never on what the player says.
+- **Simulated players** (`src/lib/simulate.ts`): seeded, variant B only, with ground-truth labels. They include a *subtle careless*
+  persona the rules partly miss, so detection isn't a suspicious 100%. Seed 42 gives Level 2 **3.73 → 3.29**, **86%** detection and **1** false alarm.
+- **A/B panels use real players only.** Simulated rows never count as A/B evidence.
+- **AI analysis** (`src/lib/analysis.ts`): one OpenRouter call returns themes, recommendations and off-topic / inconsistent flags as JSON (validated with zod).
+  The result is cached, so the dashboard never waits on the model. With no key it falls back to an offline keyword analysis, clearly labelled.
+- **Security**: all keys stay server-side. The browser only calls `/api/*`, and Supabase tables have RLS on with no public policies.
 
-## Deploy on Vercel
+## File map (who owns what)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Area | Files |
+|---|---|
+| Shared contract | `src/lib/types.ts`, `src/lib/survey.ts` (questions, rewards, thresholds) |
+| Player UI | `src/components/QuestSurvey.tsx`, `QuestionCard.tsx`, `Chest.tsx`, `ClassicSurvey.tsx` |
+| Backend | `src/app/api/*`, `src/lib/store.ts`, `src/lib/scoring.ts`, `supabase/schema.sql` |
+| Data + AI | `src/lib/simulate.ts`, `src/lib/textBank.ts`, `src/lib/analysis.ts` |
+| Dashboard | `src/components/Dashboard.tsx`, `src/lib/stats.ts` |
