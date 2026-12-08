@@ -30,7 +30,7 @@ export default function Questions({ reached, sending, onSubmit }: { reached: Sec
     window.setTimeout(() => setStep((s) => (s === from ? from + 1 : s)), ADVANCE_MS);
   }
 
-  const nav = "rounded-full border border-slate-300 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 disabled:invisible";
+  const nav = "rounded-full border border-slate-300 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50";
 
   return (
     <div className="space-y-4 text-left">
@@ -59,11 +59,11 @@ export default function Questions({ reached, sending, onSubmit }: { reached: Sec
       </div>
 
       <div className="flex items-center gap-3">
-        <button type="button" onClick={() => setStep((s) => s - 1)} disabled={step === 0 || sending} className={nav}>
+        <button type="button" onClick={() => setStep((s) => s - 1)} disabled={step === 0 || sending} className={`${nav} disabled:invisible`}>
           Back
         </button>
         {step < 3 ? (
-          <button type="button" onClick={() => setStep((s) => s + 1)} disabled={!answered} className={`ml-auto ${nav} disabled:opacity-50`}>
+          <button type="button" onClick={() => setStep((s) => s + 1)} disabled={!answered} className={`ml-auto ${nav} ${step < 2 ? "disabled:invisible" : "disabled:opacity-60"}`}>
             {missing > 0 ? `Rate ${missing} more ${missing === 1 ? "part" : "parts"}` : "Next"}
           </button>
         ) : (

@@ -240,7 +240,7 @@ export function analyzeRun({ samples, events, answers }: Input): RunAnalysis {
     const saidNothing = friction >= 2 && rated.length > 0 && rated.every((v) => v <= 1);
     inconsistent = saidEasy || saidNothing;
     if (saidEasy) flags.push(friction >= 2 ? `said ${answers.ease}/5 easy despite ${friction} stuck moments` : `said ${answers.ease}/5 easy, played like ${didEase}/5`);
-    if (saidNothing) flags.push(`said no part was hard, hit ${friction} stuck moments`);
+    else if (saidNothing) flags.push(`said no part was hard, hit ${friction} stuck moments`);
   }
 
   return {

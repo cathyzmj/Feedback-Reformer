@@ -36,8 +36,8 @@ export default function DataView({ stats, onOpen }: { stats: PlaytestStats; onOp
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         {hasRatings ? (
           <>
-            <Compare title="How hard players found each part (0 to 5)" data={difficulty} />
-            <Compare title="How much players enjoyed each part (−5 to +5)" data={enjoyment} signedScale />
+            <Compare title="How hard players found each part (0 to 5)" data={difficulty} scale={{ domain: [0, 5], ticks: [0, 1, 2, 3, 4, 5] }} />
+            <Compare title="How much players enjoyed each part (−5 to +5)" data={enjoyment} scale={{ domain: [-5, 5], ticks: [-5, 0, 5], tickFormatter: (v: number) => signed(v) }} />
           </>
         ) : (
           <p className="text-sm text-slate-600">No ratings for each part yet. They appear once players answer the new questions.</p>
@@ -50,7 +50,15 @@ export default function DataView({ stats, onOpen }: { stats: PlaytestStats; onOp
 
 const round1 = (n: number | null) => (n === null ? null : +n.toFixed(1));
 
-function Compare({ title, data, signedScale }: { title: string; data: { name: string; A: number | null; B: number | null }[]; signedScale?: boolean }) {
+function Compare({
+  title,
+  data,
+  scale,
+}: {
+  title: string;
+  data: { name: string; A: number | null; B: number | null }[];
+  scale?: { domain: number[]; ticks: number[]; tickFormatter?: (v: number) => string }; // fixed rating scales
+}) {
   return (
     <div className="min-w-0">
       <h3 className="mb-3 text-sm font-semibold text-slate-800">{title}</h3>
@@ -64,9 +72,9 @@ function Compare({ title, data, signedScale }: { title: string; data: { name: st
             tickLine={false}
             axisLine={false}
             width={28}
-            {...(signedScale ? { domain: [-5, 5], ticks: [-5, 0, 5], tickFormatter: (v: number) => signed(v) } : {})}
+            {...scale}
           />
-          {signedScale && <ReferenceLine y={0} stroke="#64748b" />}
+          {scale && scale.domain[0] < 0 && <ReferenceLine y={0} stroke="#64748b" />}
           <Tooltip cursor={{ fill: "#efece5" }} contentStyle={{ background: "#ffffff", border: "1px solid #d6d1c4" }} />
           <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="A" name="A · no hints" fill="#ea580c" radius={[3, 3, 0, 0]} />
