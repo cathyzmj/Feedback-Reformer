@@ -91,7 +91,7 @@ export default function Monitor() {
     <main className="flex h-dvh flex-col bg-page">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
         <div className="flex items-baseline gap-3">
-          <h1 className="font-display text-xl font-bold text-gold-ink">Feedbacker</h1>
+          <h1 className="font-wordmark text-[28px] uppercase leading-none tracking-[-0.01em] text-gold-ink">Breadcrumb</h1>
           <p className="hidden text-sm text-slate-600 md:block">Studio monitor · Skyward Courtyard</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
