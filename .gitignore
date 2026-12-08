@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local dev data store
 .data/
+
+# local tool caches
+.impeccable/

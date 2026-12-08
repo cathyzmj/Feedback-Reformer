@@ -1,0 +1,143 @@
+@AGENTS.md
+
+# Questline Playtest: team guide
+
+Hackathon prototype. A small studio tests a level change (A vs B). Players play a
+short 3D puzzle and answer 3 multiple-choice questions. Questline tracks their
+movement, tags friction live, checks what they said against what they did, and
+tells the studio what to fix.
+
+Judging: user and problem 25%, business viability 40%, prototype completeness 35%
+(the core flow must run from input to result).
+
+## The flow (what the demo must show, in order)
+
+1. **Player simulation:** play the 3D level, then answer 3 multiple-choice questions.
+   - Level: find the crate, push it onto the pressure plate, the bridge rises,
+     cross, climb the dais, collect the star.
+   - Test A: no hints. The crate looks like stone decor, there's no link from plate to bridge,
+     and a sharp step at the dais needs a jump.
+   - Test B: hints. The crate is wooden with a glowing rim, a glow line runs from the plate to the
+     bridge, and a ramp leads onto the dais.
+   - The 3 questions (multiple choice, timed):
+     1. How easy was it to work out what to do? (Very hard … Very easy, 1–5)
+     2. Which part was hardest? (Finding the crate / Pushing it / Getting across / Reaching the star / Nothing)
+     3. Would you play more levels like this? (Definitely not … Definitely, 1–5)
+2. **Monitor with detection tags:** a pixel top-down replay of the run, with a dashed box
+   following the player and badges popping up as they're detected. It also runs live while
+   someone plays.
+3. **Analyse, then show 3 suggestions with evidence:** compare A vs B, said vs did, and
+   raw vs clean answers. The top 3 recommendations, each with numbers (% of players, seconds
+   spent on the step).
+4. **Final recommendation on next steps:** a verdict (Ship B / Tweak / Rework / Need more data)
+   plus what to test next.
+
+## Detection badges (rules, not AI; see `src/lib/playtest/detect.ts`)
+
+| Badge | Step | Rule |
+|---|---|---|
+| `CAMERA_PAN_LOOP` | Discovery | Full camera spin in 4 s, 540° in total, or walked 2.2× the direct distance before finding the crate |
+| `LOW_AFFORDANCE` | Affordance | ≥ 3 s within 2 m of the crate without pushing, or ≥ 2 dead clicks (F key) |
+| `GEOMETRY_SNAG` | Any | Move key held ≥ 1 s while moving < 0.15 m |
+| `CAUSAL_DISCONNECT` | Mechanics | Plate pressed, but > 6 s to step onto the bridge |
+| `FAST_PROGRESSION` | Any (positive) | Step finished under target time with no friction badge |
+
+**Said vs did:** a player is flagged when they say "easy" (4–5) but their behaviour score
+(`didEase`) is ≤ 2.5, or when they answer in under 2.5 s (careless). Flagged answers are
+left out of the "clean" view. Behaviour metrics always use every run.
+
+## Data contract (do not change without telling the team)
+
+`src/lib/playtest/types.ts`
+
+- **Grid:** the level is a 20 × 14 grid of 1-unit tiles. 3D position (x, z) is the same as
+  tile (x, z) on the pixel map, so no conversion is needed.
+- **`Sample`:** `[t, x, z, y, yaw, moveHeld, crateX, crateZ]`, recorded every 100 ms
+  (200 ms for simulated runs).
+- **`GameEvent`:** `start`, `crate_found`, `push_start`, `plate_on`, `island_reached`, `star`,
+  `fall`, `interact_miss`, `quit`.
+- **`PlayRun`:** a run, with its `analysis` (`RunAnalysis`: badges, time per step, path
+  redundancy, didEase, flags).
+- **`PlaytestStats`:** what the monitor reads: A vs B metrics, said vs did, detection
+  accuracy, recommendations and the verdict.
+
+`src/lib/playtest/level.ts` is the single description of the level (positions, floor
+heights, solid blocks, `tileKind()` for drawing pixels). The game, the simulator and the
+monitor all read it.
+
+## API
+
+| Route | What |
+|---|---|
+| `POST /api/playtest/assign` `{v?: "A"\|"B"}` | Alternating A/B, returns `{runId, variant}` |
+| `POST /api/playtest/run` | The game posts the whole run so far every ~2 s (`live: true`) and once at the end. The server runs the detectors and returns the analysis |
+| `GET /api/playtest/run?id=` | Full run with samples (for the replay) |
+| `GET /api/playtest/stats?source=sim\|real\|all` | `PlaytestStats` for the monitor (poll every 1–2 s). `liveRunId` = a run being played right now |
+| `POST /api/admin/playtest` `{action:"simulate", n:200}` or `{action:"reset", source}` | Seed 200 simulated runs, or reset (needs the `x-admin-key` header if `ADMIN_KEY` is set) |
+
+## File map and owners
+
+| Area | Files | Status |
+|---|---|---|
+| Contract and level | `src/lib/playtest/types.ts`, `level.ts` | Done (draft) |
+| Detectors | `src/lib/playtest/detect.ts` | Done |
+| Simulator (200 runs, known personas) | `src/lib/playtest/simulate.ts` | Done |
+| Analysis, recommendations, verdict | `src/lib/playtest/insights.ts` | Done |
+| Storage | `src/lib/store.ts` (Supabase table `playtest_runs`, or local `.data/db.json`) | Done |
+| 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft: playable but not yet tested in the browser |
+| Game page + 3 questions | `src/app/playtest/page.tsx`, `src/components/playtest/*` | To do (Claude is on this next) |
+| Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/*` | **To do: frontend team** |
+| Pitch | slides, demo script, backup video | To do |
+
+The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
+still works but is no longer the main story. Reuse its styling (`globals.css` tokens:
+night-*, gold, ember, clean, warn, bad; Cinzel display font).
+
+## Monitor spec (for the frontend team)
+
+- **Pixel map:** draw on a canvas at about 24 px per tile. Use `tileKind(x + 0.5, z + 0.5, variant, bridgeUp)`
+  for each tile. Colours: floor = light stone, void = sky, bridge/ramp/dais = stone with gold
+  edge, decor = darker stone, plate = teal ring. Crate from sample[6..7]. Use `image-rendering: pixelated`.
+- **Replay:** fetch `/api/playtest/run?id=`, animate through the samples, and draw the path as
+  dots and the player as a square. Draw a dashed box (about 3 × 3 tiles) around the player.
+  When `t` passes a badge's `t0`, flash the badge label on the box (`badge.type` and `badge.detail`).
+  The box is ember for friction badges and green for `FAST_PROGRESSION`.
+- **Live mode:** if `stats.liveRunId` is set, poll that run every second and follow the player.
+- **Panels:**
+  - A vs B cards: completion time, completion rate, friction reduction %.
+  - Time per step for A vs B (recharts bar).
+  - Badge rate for A vs B.
+  - Said vs did: raw ease vs clean ease vs behaviour ease, plus the flagged runs list
+    ("Said 5/5 · Did 3 badges, 2 falls → flagged").
+  - Top 3 recommendations.
+  - Verdict banner.
+- **Admin buttons:** Seed 200 simulated runs; Reset real runs.
+
+## Commands
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run lint
+npm run build
+npx tsc --noEmit
+```
+
+To seed data with no UI:
+
+```bash
+curl -X POST localhost:3000/api/admin/playtest -H 'content-type: application/json' -d '{"action":"simulate","n":200}'
+```
+
+## Rules
+
+- Original art and names only. "Infinity Nikki-style" is a reference for the pitch, not for assets:
+  no characters, icons, UI or textures from it (or from CS:GO etc.).
+- Keys stay server-side (`SUPABASE_SERVICE_ROLE_KEY`, `OPENROUTER_API_KEY`, `ADMIN_KEY`).
+  Never commit `.env.local`.
+- Next.js 16 with Cache Components: no `export const dynamic`. In a server page, don't read
+  `searchParams` without Suspense; read `location.search` in a client component instead.
+- Watch for these lint rules: `react-hooks/set-state-in-effect`, impure calls (`Date.now`,
+  `performance.now`, `Math.random`) during render, and `location.href =` (use `router.push`).
+- Don't claim Day-1 retention or uninstall data: a 2-minute session can't measure them. Say "quit before finishing".
+- 20 live players show a direction, not proof. Use the 200 simulated runs for dashboard numbers.

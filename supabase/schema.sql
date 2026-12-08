@@ -37,3 +37,18 @@ create table if not exists analysis_cache (
 alter table responses enable row level security;
 alter table counters enable row level security;
 alter table analysis_cache enable row level security;
+
+-- 3D playtest runs. summary = everything except samples (small, for the
+-- dashboard list); samples = the movement trace (only loaded for replays).
+create table if not exists playtest_runs (
+  id text primary key,
+  source text not null check (source in ('sim', 'real')),
+  variant text not null check (variant in ('A', 'B')),
+  live boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  summary jsonb not null,
+  samples jsonb not null
+);
+create index if not exists playtest_runs_updated_idx on playtest_runs (updated_at desc);
+alter table playtest_runs enable row level security;

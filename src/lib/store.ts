@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { promises as fs } from "fs";
 import path from "path";
 import type { Analysis, ResponseRecord, SourceFilter } from "./types";
+import type { PlayRun, RunSource, RunSummary } from "./playtest/types";
 
 export interface Store {
   kind: "supabase" | "local";
@@ -16,7 +17,14 @@ export interface Store {
   getAnalysis(): Promise<Analysis | null>;
   saveAnalysis(a: Analysis): Promise<void>;
   clear(source: SourceFilter): Promise<number>;
+  // Playtest runs (3D game)
+  getRun(id: string): Promise<PlayRun | null>;
+  listRuns(): Promise<RunSummary[]>; // without samples, newest first
+  upsertRuns(rs: PlayRun[]): Promise<void>;
+  clearRuns(source: RunSource | "all"): Promise<number>;
 }
+
+const summarize = ({ samples: _samples, ...rest }: PlayRun): RunSummary => rest;
 
 // ---------------- Supabase ----------------
 
@@ -76,6 +84,39 @@ function supabaseStore(client: SupabaseClient): Store {
       if (source === "all") await client.from("analysis_cache").delete().eq("id", 1);
       return count ?? 0;
     },
+    async getRun(id) {
+      const { data, error } = await client.from("playtest_runs").select("summary, samples").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return data ? ({ ...(data.summary as RunSummary), samples: data.samples } as PlayRun) : null;
+    },
+    async listRuns() {
+      const { data, error } = await client.from("playtest_runs").select("summary").order("updated_at", { ascending: false }).range(0, 1999);
+      if (error) throw error;
+      return (data ?? []).map((d) => d.summary as RunSummary);
+    },
+    async upsertRuns(rs) {
+      for (let i = 0; i < rs.length; i += 50) {
+        const rows = rs.slice(i, i + 50).map((r) => ({
+          id: r.id,
+          source: r.source,
+          variant: r.variant,
+          live: r.live,
+          created_at: r.createdAt,
+          updated_at: r.updatedAt,
+          summary: summarize(r),
+          samples: r.samples,
+        }));
+        const { error } = await client.from("playtest_runs").upsert(rows);
+        if (error) throw error;
+      }
+    },
+    async clearRuns(source) {
+      let q = client.from("playtest_runs").delete({ count: "exact" });
+      q = source === "all" ? q.neq("id", "") : q.eq("source", source);
+      const { error, count } = await q;
+      if (error) throw error;
+      return count ?? 0;
+    },
   };
 }
 
@@ -85,6 +126,7 @@ interface LocalDb {
   responses: Record<string, ResponseRecord>;
   counter: number;
   analysis: Analysis | null;
+  runs?: Record<string, PlayRun>;
 }
 
 function localStore(): Store {
@@ -147,6 +189,30 @@ function localStore(): Store {
           }
         }
         if (source === "all") db.analysis = null;
+        return n;
+      }),
+    async getRun(id) {
+      return (await read()).runs?.[id] ?? null;
+    },
+    async listRuns() {
+      return Object.values((await read()).runs ?? {})
+        .map(summarize)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    },
+    upsertRuns: (rs) =>
+      tx((db) => {
+        db.runs ??= {};
+        for (const r of rs) db.runs[r.id] = r;
+      }),
+    clearRuns: (source) =>
+      tx((db) => {
+        let n = 0;
+        for (const [id, r] of Object.entries(db.runs ?? {})) {
+          if (source === "all" || r.source === source) {
+            delete db.runs![id];
+            n++;
+          }
+        }
         return n;
       }),
   };
