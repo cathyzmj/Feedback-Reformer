@@ -1,18 +1,19 @@
 @import "tailwindcss";
 
-/* Questline design tokens: one "night adventure" look for game + dashboard */
+/* Questline design tokens: one light "daytime adventure" look for game + dashboard */
 @theme {
-  --color-night-950: #070b16;
-  --color-night-900: #0b1020;
-  --color-night-800: #121a2f;
-  --color-night-700: #1c2642;
-  --color-night-600: #2a3558;
+  --color-page: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-muted: #efece5;
+  --color-line: #dcd7ca;
+  --color-ink: #1b2033;
   --color-gold: #f5c451;
   --color-gold-soft: #fce7a8;
-  --color-ember: #fb7a3c;
-  --color-clean: #2dd4bf;
-  --color-warn: #f59e0b;
-  --color-bad: #f43f5e;
+  --color-gold-ink: #865800;
+  --color-ember: #c2410c;
+  --color-clean: #0f766e;
+  --color-warn: #a35200;
+  --color-bad: #be123c;
 }
 
 @theme inline {
@@ -23,23 +24,19 @@
 
 html,
 body {
-  background: var(--color-night-900);
-  color: #e6e9f2;
+  background: var(--color-page);
+  color: var(--color-ink);
+  color-scheme: light;
 }
 
-/* Soft starfield used behind the player survey */
+/* Soft daylight wash used behind the player survey */
 .starfield {
   background:
-    radial-gradient(1px 1px at 20% 30%, #ffffff55 50%, transparent 51%),
-    radial-gradient(1px 1px at 70% 10%, #ffffff44 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 40% 80%, #ffffff33 50%, transparent 51%),
-    radial-gradient(1px 1px at 85% 60%, #ffffff55 50%, transparent 51%),
-    radial-gradient(1px 1px at 10% 90%, #ffffff44 50%, transparent 51%),
-    radial-gradient(ellipse at 50% -10%, #2a355888 0%, transparent 60%),
+    radial-gradient(ellipse at 50% -10%, #cfe2f3 0%, transparent 60%),
     radial-gradient(ellipse at 50% 120%, #fb7a3c22 0%, transparent 55%),
-    var(--color-night-950);
+    var(--color-page);
 }
 
 .glow-gold {
-  box-shadow: 0 0 0 1px #f5c45166, 0 0 24px #f5c45155;
+  box-shadow: 0 0 0 1px #d99a0666, 0 0 24px #f5c45188;
 }

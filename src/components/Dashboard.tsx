@@ -73,12 +73,12 @@ export default function Dashboard() {
   const surveyUrl = `${origin}/s?v=B`;
 
   return (
-    <main className="min-h-screen bg-night-950 px-6 py-5 text-slate-200">
+    <main className="min-h-screen bg-page px-6 py-5 text-slate-800">
       {/* Top bar */}
       <header className="mb-5 flex flex-wrap items-center gap-4">
         <div className="mr-auto">
-          <p className="font-display text-2xl font-bold text-gold-soft">Questline <span className="text-slate-400">· Studio</span></p>
-          <p className="text-sm text-slate-400">{GAME_NAME} closed beta · live feedback</p>
+          <p className="font-display text-2xl font-bold text-gold-ink">Questline <span className="text-slate-600">· Studio</span></p>
+          <p className="text-sm text-slate-600">{GAME_NAME} closed beta · live feedback</p>
         </div>
         <Segmented
           value={source}
@@ -130,7 +130,7 @@ export default function Dashboard() {
             <p className="mt-2 font-display text-5xl font-bold text-bad">
               {stats.quality.answered ? pct(stats.quality.flagged / stats.quality.answered) : "–"}
             </p>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-slate-600">
               {stats.quality.flagged} of {stats.quality.answered} responses · {sourceLabel(source)}
             </p>
           </Card>
@@ -140,7 +140,7 @@ export default function Dashboard() {
             </div>
             <div className="min-w-0">
               <CardLabel>Scan to play</CardLabel>
-              <p className="mt-1 break-all text-xs text-slate-400">{surveyUrl}</p>
+              <p className="mt-1 break-all text-xs text-slate-600">{surveyUrl}</p>
               <p className="mt-2 text-xs text-slate-500">{stats.totals.real} real · {stats.totals.sim} simulated</p>
             </div>
           </Card>
@@ -174,13 +174,13 @@ export default function Dashboard() {
               ) : (
                 <ResponsiveContainer>
                   <BarChart data={stats.funnel}>
-                    <CartesianGrid stroke="#1c2642" vertical={false} />
+                    <CartesianGrid stroke="#e5e1d8" vertical={false} />
                     <XAxis dataKey="label" stroke="#64748b" fontSize={12} />
                     <YAxis stroke="#64748b" fontSize={12} allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: "#121a2f", border: "1px solid #2a3558", borderRadius: 8 }} />
+                    <Tooltip contentStyle={{ background: "#ffffff", border: "1px solid #d6d1c4", borderRadius: 8 }} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="A" name="A · classic" fill="#64748b" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="B" name="B · Questline" fill="#f5c451" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="A" name="A · classic" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="B" name="B · Questline" fill="#d99a06" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -207,21 +207,21 @@ function sourceLabel(s: SourceFilter) {
 }
 
 function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <section className={`rounded-2xl border border-night-700 bg-night-900 p-5 ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-line bg-surface p-5 ${className}`}>{children}</section>;
 }
 
 function CardLabel({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{children}</p>;
+  return <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-600">{children}</p>;
 }
 
 function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
-    <div className="flex rounded-full border border-night-600 bg-night-900 p-1 text-sm">
+    <div className="flex rounded-full border border-line bg-surface p-1 text-sm">
       {options.map(([v, label]) => (
         <button
           key={v}
           onClick={() => onChange(v)}
-          className={`rounded-full px-3.5 py-1.5 transition ${value === v ? "bg-gold text-night-950" : "text-slate-300 hover:text-white"}`}
+          className={`rounded-full px-3.5 py-1.5 transition ${value === v ? "bg-gold text-ink" : "text-slate-700 hover:text-slate-900"}`}
         >
           {label}
         </button>
@@ -235,7 +235,7 @@ function AdminButton({ label, busy, onClick }: { label: string; busy: string | n
     <button
       disabled={!!busy}
       onClick={onClick}
-      className="rounded-full border border-night-600 px-3 py-1.5 text-slate-300 hover:border-gold/60 hover:text-white disabled:opacity-40"
+      className="rounded-full border border-line px-3 py-1.5 text-slate-700 hover:border-gold/60 hover:text-slate-900 disabled:opacity-40"
     >
       {busy === label ? "Working…" : label}
     </button>
@@ -249,11 +249,11 @@ function HeroCard({ label, note, a, b, className }: { label: string; note: strin
       <CardLabel>{label}</CardLabel>
       <div className="mt-2 flex items-baseline gap-3">
         <p className="font-display text-5xl font-bold text-clean">{pct(b)}</p>
-        <p className="text-sm text-slate-400">B</p>
-        <p className="ml-2 font-display text-2xl text-slate-400">{pct(a)}</p>
+        <p className="text-sm text-slate-600">B</p>
+        <p className="ml-2 font-display text-2xl text-slate-600">{pct(a)}</p>
         <p className="text-sm text-slate-500">A</p>
       </div>
-      <p className="mt-1 text-sm text-slate-400">
+      <p className="mt-1 text-sm text-slate-600">
         {lift != null ? <span className={lift >= 0 ? "text-clean" : "text-bad"}>{lift >= 0 ? "+" : ""}{pct(lift)} vs A · </span> : null}
         {note}
       </p>
@@ -273,16 +273,16 @@ function MoneyShot({ stats, clean, setClean }: { stats: Stats; clean: boolean; s
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <CardLabel>Level 2 · Ember Caverns · overall rating</CardLabel>
-          <p className="mt-1 text-sm text-slate-400">Out of 5 · {sourceLabel(stats.source)}</p>
+          <p className="mt-1 text-sm text-slate-600">Out of 5 · {sourceLabel(stats.source)}</p>
         </div>
         <button
           onClick={() => setClean(!clean)}
           className={`flex items-center gap-3 rounded-full border px-4 py-2 text-base font-semibold transition ${
-            clean ? "border-clean bg-clean/15 text-clean" : "border-night-600 text-slate-300"
+            clean ? "border-clean bg-clean/15 text-clean" : "border-line text-slate-700"
           }`}
           aria-pressed={clean}
         >
-          <span className={`relative h-6 w-11 rounded-full transition ${clean ? "bg-clean" : "bg-night-600"}`}>
+          <span className={`relative h-6 w-11 rounded-full transition ${clean ? "bg-clean" : "bg-line"}`}>
             <motion.span
               className="absolute top-0.5 h-5 w-5 rounded-full bg-white"
               animate={{ left: clean ? 22 : 2 }}
@@ -298,7 +298,7 @@ function MoneyShot({ stats, clean, setClean }: { stats: Stats; clean: boolean; s
       ) : (
         <>
           <div className="mt-6 flex items-end gap-6">
-            <p className="font-display text-8xl font-bold leading-none text-slate-50">{v.toFixed(2)}</p>
+            <p className="font-display text-8xl font-bold leading-none text-slate-900">{v.toFixed(2)}</p>
             <AnimatePresence mode="wait">
               <motion.span
                 key={fine ? "fine" : "bad"}
@@ -314,19 +314,19 @@ function MoneyShot({ stats, clean, setClean }: { stats: Stats; clean: boolean; s
             </AnimatePresence>
           </div>
 
-          <div className="relative mt-6 h-5 rounded-full bg-night-800">
+          <div className="relative mt-6 h-5 rounded-full bg-muted">
             <motion.div
               className={`h-full rounded-full ${fine ? "bg-clean" : "bg-ember"}`}
               animate={{ width: `${(v / 5) * 100}%` }}
               transition={{ duration: 0.1 }}
             />
-            <div className="absolute -top-2 h-9 w-0.5 bg-slate-300" style={{ left: `${(l2.threshold / 5) * 100}%` }} />
-            <span className="absolute -top-7 -translate-x-1/2 text-xs text-slate-400" style={{ left: `${(l2.threshold / 5) * 100}%` }}>
+            <div className="absolute -top-2 h-9 w-0.5 bg-slate-700" style={{ left: `${(l2.threshold / 5) * 100}%` }} />
+            <span className="absolute -top-7 -translate-x-1/2 text-xs text-slate-600" style={{ left: `${(l2.threshold / 5) * 100}%` }}>
               “fine” line {l2.threshold}
             </span>
           </div>
 
-          <p className="mt-5 text-base text-slate-300">
+          <p className="mt-5 text-base text-slate-700">
             {clean ? (
               <>
                 Removed <b className="text-bad">{removed}</b> low-effort responses.{" "}
@@ -367,20 +367,20 @@ function FeedRow({ item }: { item: FeedItem }) {
     <motion.li
       layout
       initial={{ opacity: 0, x: 40, backgroundColor: "#f5c45133" }}
-      animate={{ opacity: 1, x: 0, backgroundColor: "#121a2f" }}
+      animate={{ opacity: 1, x: 0, backgroundColor: "#ffffff" }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className="flex items-center gap-3 rounded-xl border border-night-700 px-3 py-2.5"
+      className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5"
     >
       <span
         className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${
-          item.band ? BAND_STYLE[item.band] : "border-night-600 text-slate-500"
+          item.band ? BAND_STYLE[item.band] : "border-line text-slate-500"
         }`}
       >
         {item.effortScore ?? "…"}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-slate-200">{item.reason}</p>
+        <p className="truncate text-sm text-slate-800">{item.reason}</p>
         <p className="text-xs text-slate-500">
           {item.variant === "B" ? "Questline" : "Classic"} · {item.modulesCompleted}/4 modules
           {item.source === "sim" && " · simulated"} · {timeAgo(item.at)}
@@ -397,7 +397,7 @@ function Detection({ stats }: { stats: Stats }) {
   const cell = (n: number, good: boolean, label: string) => (
     <div className={`rounded-xl p-3 ${good ? "bg-clean/10" : "bg-bad/10"}`}>
       <p className={`font-display text-3xl font-bold ${good ? "text-clean" : "text-bad"}`}>{n}</p>
-      <p className="text-xs text-slate-400">{label}</p>
+      <p className="text-xs text-slate-600">{label}</p>
     </div>
   );
   return (
@@ -408,7 +408,7 @@ function Detection({ stats }: { stats: Stats }) {
         <p className="pt-12 text-center text-sm text-slate-500">Seed simulated players to measure.</p>
       ) : (
         <>
-          <p className="mt-3 text-sm text-slate-300">
+          <p className="mt-3 text-sm text-slate-700">
             Caught <b className="text-clean">{d.truePositive} of {careless}</b> careless ({pct(d.detectionRate)}) ·{" "}
             <b className="text-bad">{d.falsePositive}</b> false alarms in {careful} careful ({pct(d.falsePositiveRate, 1)})
           </p>
@@ -428,14 +428,14 @@ function Recommendations({ analysis, busy, onGenerate }: { analysis: Analysis | 
   const PRIORITY: Record<string, string> = {
     P1: "bg-bad/20 text-bad",
     P2: "bg-warn/20 text-warn",
-    P3: "bg-night-700 text-slate-300",
+    P3: "bg-muted text-slate-700",
   };
   return (
     <Card className="col-span-12">
       <div className="flex flex-wrap items-center gap-3">
         <CardLabel>Recommendations for the {GAME_NAME} team</CardLabel>
         {analysis && (
-          <span className="rounded-full bg-night-800 px-2.5 py-1 text-xs text-slate-400">
+          <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-slate-600">
             {analysis.mode === "ai" ? `AI · ${analysis.model}` : "Offline keyword mode (no API key)"} ·{" "}
             {analysis.aiFlagsApplied} AI flags · {timeAgo(analysis.generatedAt)}
           </span>
@@ -443,7 +443,7 @@ function Recommendations({ analysis, busy, onGenerate }: { analysis: Analysis | 
         <button
           disabled={!!busy}
           onClick={onGenerate}
-          className="ml-auto rounded-full bg-gold px-4 py-2 text-sm font-semibold text-night-950 disabled:opacity-40"
+          className="ml-auto rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink disabled:opacity-40"
         >
           {busy === "Generate AI analysis" ? "Analysing…" : "Generate AI analysis"}
         </button>
@@ -458,15 +458,15 @@ function Recommendations({ analysis, busy, onGenerate }: { analysis: Analysis | 
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.08 }}
-              className="flex flex-col gap-2 rounded-xl border border-night-700 bg-night-800/60 p-4"
+              className="flex flex-col gap-2 rounded-xl border border-line bg-surface/60 p-4"
             >
               <div className="flex items-center gap-2">
                 <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${PRIORITY[r.priority]}`}>{r.priority}</span>
-                <span className="text-xs text-slate-400">{r.playersAffected}</span>
+                <span className="text-xs text-slate-600">{r.playersAffected}</span>
               </div>
-              <p className="font-semibold text-slate-100">{r.problem}</p>
+              <p className="font-semibold text-slate-900">{r.problem}</p>
               {r.evidence.slice(0, 2).map((q) => (
-                <p key={q} className="border-l-2 border-gold/40 pl-2 text-sm italic text-slate-400">“{q}”</p>
+                <p key={q} className="border-l-2 border-gold/40 pl-2 text-sm italic text-slate-600">“{q}”</p>
               ))}
               <p className="mt-auto text-sm text-clean">→ {r.fix}</p>
             </motion.article>

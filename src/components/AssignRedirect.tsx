@@ -20,7 +20,7 @@ export default function AssignRedirect() {
 
   return (
     <main className="starfield flex flex-1 items-center justify-center p-8 text-center">
-      <p className="font-display text-xl text-gold-soft">
+      <p className="font-display text-xl text-gold-ink">
         {error ? `Something went wrong: ${error}` : "Lighting your lantern…"}
       </p>
     </main>

@@ -82,7 +82,7 @@ export default function QuestSurvey() {
   }, [assignment]);
 
   if (error) return <Shell><p className="text-center text-bad">Couldn&apos;t start: {error}</p></Shell>;
-  if (!assignment) return <Shell><p className="text-center font-display text-gold-soft">Lighting your lantern…</p></Shell>;
+  if (!assignment) return <Shell><p className="text-center font-display text-gold-ink">Lighting your lantern…</p></Shell>;
 
   const order = assignment.moduleOrder;
   const nextUp = order.find((id) => !done.includes(id)) ?? null;
@@ -142,26 +142,26 @@ export default function QuestSurvey() {
       <AnimatePresence mode="wait">
         {stage === "intro" && (
           <Screen key="intro">
-            <p className="text-xs uppercase tracking-[0.3em] text-gold/80">Closed beta · feedback questline</p>
-            <h1 className="mt-2 font-display text-4xl font-bold text-gold-soft">{GAME_NAME}</h1>
-            <div className="mt-6 rounded-2xl border border-night-600 bg-night-800/70 p-4 text-sm text-slate-300">
-              <p className="mb-2 font-semibold text-slate-100">Your beta weekend so far</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-gold-ink">Closed beta · feedback questline</p>
+            <h1 className="mt-2 font-display text-4xl font-bold text-gold-ink">{GAME_NAME}</h1>
+            <div className="mt-6 rounded-2xl border border-line bg-surface/70 p-4 text-sm text-slate-700">
+              <p className="mb-2 font-semibold text-slate-900">Your beta weekend so far</p>
               <ul className="space-y-1.5">
                 {BETA_RECAP.map((l) => (
-                  <li key={l} className="flex gap-2"><span className="text-gold">✦</span>{l}</li>
+                  <li key={l} className="flex gap-2"><span className="text-gold-ink">✦</span>{l}</li>
                 ))}
               </ul>
             </div>
             <div className="mt-5 flex items-center gap-4 rounded-2xl bg-gradient-to-r from-gold/15 to-transparent p-4">
               <Chest size={64} />
               <div className="text-sm">
-                <p className="font-semibold text-gold-soft">4 short quests · about 3 minutes</p>
-                <p className="text-slate-300">
+                <p className="font-semibold text-gold-ink">4 short quests · about 3 minutes</p>
+                <p className="text-slate-700">
                   {MODULE_REWARD} {CURRENCY} after each one, saved as you go, plus a bonus chest for careful explorers.
                 </p>
               </div>
             </div>
-            <button onClick={() => setStage("map")} className="mt-6 w-full rounded-full bg-gold py-4 text-lg font-semibold text-night-950 glow-gold">
+            <button onClick={() => setStage("map")} className="mt-6 w-full rounded-full bg-gold py-4 text-lg font-semibold text-ink glow-gold">
               Begin the questline
             </button>
           </Screen>
@@ -169,8 +169,8 @@ export default function QuestSurvey() {
 
         {stage === "map" && (
           <Screen key="map">
-            <h2 className="font-display text-2xl font-bold text-gold-soft">Quest map</h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <h2 className="font-display text-2xl font-bold text-gold-ink">Quest map</h2>
+            <p className="mt-1 text-sm text-slate-600">
               {done.length} / {order.length} quests · {TOTAL} {CURRENCY} + bonus chest available
             </p>
             <QuestMap order={order} done={done} nextUp={nextUp} onStart={startModule} />
@@ -190,7 +190,7 @@ export default function QuestSurvey() {
                 className="mt-6"
               >
                 {stage === "saving" ? (
-                  <p className="py-16 text-center font-display text-gold-soft">Saving your answers…</p>
+                  <p className="py-16 text-center font-display text-gold-ink">Saving your answers…</p>
                 ) : (
                   <QuestionCard
                     key={getModule(active).questions[qIndex].id}
@@ -258,8 +258,8 @@ function Screen({ children }: { children: React.ReactNode }) {
 function Header({ earned }: { earned: number }) {
   return (
     <div className="mb-6 flex items-center justify-between text-sm">
-      <span className="font-display font-bold tracking-wide text-gold-soft">Questline</span>
-      <span className="flex items-center gap-1.5 rounded-full border border-gold/30 bg-night-800/80 px-3 py-1 font-semibold text-gold-soft">
+      <span className="font-display font-bold tracking-wide text-gold-ink">Questline</span>
+      <span className="flex items-center gap-1.5 rounded-full border border-gold/30 bg-surface/80 px-3 py-1 font-semibold text-gold-ink">
         <GlimmerIcon /> {earned} {CURRENCY}
       </span>
     </div>
@@ -312,14 +312,14 @@ function QuestMap({
                 isDone
                   ? "border-clean bg-clean/15 text-clean"
                   : isNext
-                    ? "border-gold bg-gold/20 text-gold-soft glow-gold"
-                    : "border-night-600 bg-night-800 text-slate-600"
+                    ? "border-gold bg-gold/20 text-gold-ink glow-gold"
+                    : "border-line bg-surface text-slate-400"
               }`}
               aria-label={`${def.place}: ${isDone ? "complete" : isNext ? "start" : "locked"}`}
             >
               {isDone ? "✓" : isNext ? <Chest size={46} /> : "🔒"}
             </motion.button>
-            <p className={`mt-1.5 text-sm font-semibold ${isNext ? "text-gold-soft" : "text-slate-300"}`}>{def.place}</p>
+            <p className={`mt-1.5 text-sm font-semibold ${isNext ? "text-gold-ink" : "text-slate-700"}`}>{def.place}</p>
             <p className="text-xs text-slate-500">
               {def.topic} · {isDone ? "claimed" : `+${MODULE_REWARD}`}
             </p>
@@ -334,11 +334,11 @@ function QuestionHeader({ moduleId, qIndex }: { moduleId: ModuleId; qIndex: numb
   const def = getModule(moduleId);
   return (
     <div>
-      <p className="text-xs uppercase tracking-[0.25em] text-gold/80">{def.topic}</p>
-      <h2 className="font-display text-2xl font-bold text-gold-soft">{def.place}</h2>
+      <p className="text-xs uppercase tracking-[0.25em] text-gold-ink">{def.topic}</p>
+      <h2 className="font-display text-2xl font-bold text-gold-ink">{def.place}</h2>
       <div className="mt-3 flex gap-1.5">
         {def.questions.map((q, i) => (
-          <span key={q.id} className={`h-1.5 flex-1 rounded-full ${i <= qIndex ? "bg-gold" : "bg-night-700"}`} />
+          <span key={q.id} className={`h-1.5 flex-1 rounded-full ${i <= qIndex ? "bg-gold" : "bg-muted"}`} />
         ))}
       </div>
     </div>
@@ -355,16 +355,16 @@ function RewardPanel({ place, amount, allDone, onNext }: { place: string; amount
   return (
     <div className="flex flex-col items-center pt-6 text-center">
       <p className="text-xs uppercase tracking-[0.3em] text-clean">Quest complete</p>
-      <h2 className="mt-1 font-display text-3xl font-bold text-gold-soft">{place}</h2>
+      <h2 className="mt-1 font-display text-3xl font-bold text-gold-ink">{place}</h2>
       <div className="my-6"><Chest open={open} size={150} /></div>
-      <p className="flex items-center gap-2 font-display text-4xl font-bold text-gold">
+      <p className="flex items-center gap-2 font-display text-4xl font-bold text-gold-ink">
         <GlimmerIcon className="h-7 w-7" /> +{shown}
       </p>
-      <p className="mt-1 text-slate-400">{CURRENCY} added to your account</p>
+      <p className="mt-1 text-slate-600">{CURRENCY} added to your account</p>
       <p className="mt-5 rounded-full border border-clean/40 bg-clean/10 px-4 py-2 text-sm text-clean">
         ✓ Saved. You keep this even if you leave now.
       </p>
-      <button onClick={onNext} className="mt-8 w-full rounded-full bg-gold py-4 text-lg font-semibold text-night-950">
+      <button onClick={onNext} className="mt-8 w-full rounded-full bg-gold py-4 text-lg font-semibold text-ink">
         {allDone ? "Open the final chest" : "Back to the map"}
       </button>
     </div>
@@ -381,21 +381,21 @@ function Finale({ bonus, earned, onRestart }: { bonus: boolean; earned: number; 
   return (
     <div className="flex flex-col items-center pt-4 text-center">
       <p className="text-xs uppercase tracking-[0.3em] text-clean">Questline complete</p>
-      <h2 className="mt-1 font-display text-3xl font-bold text-gold-soft">Thank you, explorer</h2>
+      <h2 className="mt-1 font-display text-3xl font-bold text-gold-ink">Thank you, explorer</h2>
       <div className="my-6 flex items-end gap-2">
         <Chest open size={110} />
         {bonus && <Chest open bonus size={130} />}
       </div>
       {bonus && (
-        <p className="mb-3 rounded-full border border-violet-400/40 bg-violet-500/15 px-4 py-2 text-sm text-violet-200">
+        <p className="mb-3 rounded-full border border-violet-400/40 bg-violet-500/15 px-4 py-2 text-sm text-violet-800">
           ✦ Careful Explorer bonus: +{BONUS_REWARD} {CURRENCY}
         </p>
       )}
-      <p className="flex items-center gap-2 font-display text-5xl font-bold text-gold">
+      <p className="flex items-center gap-2 font-display text-5xl font-bold text-gold-ink">
         <GlimmerIcon className="h-8 w-8" /> {shown}
       </p>
-      <p className="mt-1 text-slate-400">{CURRENCY} sent to your in-game mailbox</p>
-      <p className="mt-6 text-sm text-slate-400">Your answers go straight to the {GAME_NAME} team.</p>
+      <p className="mt-1 text-slate-600">{CURRENCY} sent to your in-game mailbox</p>
+      <p className="mt-6 text-sm text-slate-600">Your answers go straight to the {GAME_NAME} team.</p>
       <button onClick={onRestart} className="mt-8 text-sm text-slate-500 underline">
         Start again as a new tester
       </button>

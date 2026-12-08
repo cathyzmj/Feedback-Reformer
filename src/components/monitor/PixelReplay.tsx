@@ -21,7 +21,7 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json());
 const TILE_COLORS: Record<TileKind, [string, string]> = {
   floor: ["#efe8dc", "#e7dfd1"],
   island: ["#efe8dc", "#e7dfd1"],
-  void: ["#16213d", "#182544"],
+  void: ["#cfe2f3", "#c8ddf0"],
   bridge: ["#d9c9a6", "#d2c19c"],
   dais: ["#dcd2bf", "#d5cab6"],
   ramp: ["#c9bb98", "#c3b592"],
@@ -188,14 +188,14 @@ export default function PixelReplay({ runId, live }: { runId: string; live: bool
 
   return (
     <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-xl border border-night-600 bg-night-950">
+      <div className="relative overflow-hidden rounded-xl border border-line bg-page">
         <canvas ref={canvasRef} width={W} height={H} className="block h-auto w-full [image-rendering:pixelated]" />
         {live && (
           <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-bad px-2.5 py-0.5 text-xs font-bold text-white">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> LIVE
           </span>
         )}
-        {!run && <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">Loading run…</p>}
+        {!run && <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-600">Loading run…</p>}
       </div>
 
       <p className="min-h-5 text-sm" aria-live="polite">
@@ -209,15 +209,15 @@ export default function PixelReplay({ runId, live }: { runId: string; live: bool
       </p>
 
       {!live && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-          <button onClick={() => setPlaying((p) => !p)} className="rounded-md border border-night-600 px-2.5 py-1 hover:border-gold/60">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+          <button onClick={() => setPlaying((p) => !p)} className="rounded-md border border-line px-2.5 py-1 hover:border-gold/60">
             {playing ? "Pause" : "Play"}
           </button>
           {[1, 2, 4].map((s) => (
             <button
               key={s}
               onClick={() => setSpeed(s)}
-              className={`rounded-md px-2 py-1 ${speed === s ? "bg-night-600 text-gold-soft" : "text-slate-400 hover:text-slate-200"}`}
+              className={`rounded-md px-2 py-1 ${speed === s ? "bg-line text-gold-ink" : "text-slate-600 hover:text-slate-800"}`}
             >
               {s}×
             </button>
@@ -233,7 +233,7 @@ export default function PixelReplay({ runId, live }: { runId: string; live: bool
                 tRef.current = Number(e.target.value);
                 setPlaying(false);
               }}
-              className="w-full accent-gold"
+              className="w-full accent-gold-ink"
               aria-label="Replay position"
             />
             {end > 0 &&

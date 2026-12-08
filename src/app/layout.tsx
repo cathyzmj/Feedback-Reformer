@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Staged rewards and effort scoring for beta-test feedback.",
 };
 
-export const viewport: Viewport = { themeColor: "#0b1020" };
+export const viewport: Viewport = { themeColor: "#f6f4ef" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

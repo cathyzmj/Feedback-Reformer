@@ -100,7 +100,7 @@ monitor all read it.
 
 The product is called **Feedbacker** (the repo folder is still `questline`; live at https://feedbacker-gules.vercel.app). The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
 still works but is no longer the main story. Reuse its styling (`globals.css` tokens:
-night-*, gold, ember, clean, warn, bad; Cinzel display font).
+page, surface, muted, line, ink, gold, ember, clean, warn, bad; Cinzel display font).
 
 ## Monitor spec (built as a draft; use this when polishing)
 

@@ -57,50 +57,50 @@ export default function Monitor() {
     <main className="mx-auto w-full max-w-7xl space-y-14 px-4 py-8 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-gold-soft">Feedbacker</h1>
-          <p className="text-sm text-slate-400">Skyward Courtyard · A has no hints, B adds hints and a ramp</p>
+          <h1 className="font-display text-2xl font-bold text-gold-ink">Feedbacker</h1>
+          <p className="text-sm text-slate-600">Skyward Courtyard · A has no hints, B adds hints and a ramp</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <div className="flex rounded-full border border-night-600 p-0.5" role="group" aria-label="Which runs to include">
+          <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Which runs to include">
             {(["all", "sim", "real"] as Source[]).map((s) => (
               <button
                 key={s}
                 onClick={() => setSource(s)}
                 aria-pressed={source === s}
-                className={`rounded-full px-3 py-1 ${source === s ? "bg-night-600 text-gold-soft" : "text-slate-400 hover:text-white"}`}
+                className={`rounded-full px-3 py-1 ${source === s ? "bg-line text-gold-ink" : "text-slate-600 hover:text-slate-900"}`}
               >
                 {s === "all" ? "All" : s === "sim" ? "Simulated" : "Real"}
               </button>
             ))}
           </div>
           <details className="relative">
-            <summary className="cursor-pointer list-none rounded-full px-3 py-1 text-slate-400 hover:text-white">Data</summary>
-            <div className="absolute right-0 z-10 mt-2 w-52 space-y-1 rounded-xl border border-night-600 bg-night-800 p-2 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
-              <button disabled={busy} onClick={() => admin({ action: "simulate", n: 200 })} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-night-700 disabled:opacity-50">
+            <summary className="cursor-pointer list-none rounded-full px-3 py-1 text-slate-600 hover:text-slate-900">Data</summary>
+            <div className="absolute right-0 z-10 mt-2 w-52 space-y-1 rounded-xl border border-line bg-surface p-2 shadow-[0_8px_24px_rgba(15,23,42,0.12)]">
+              <button disabled={busy} onClick={() => admin({ action: "simulate", n: 200 })} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-muted disabled:opacity-50">
                 Seed 200 simulated players
               </button>
               <button
                 disabled={busy}
                 onClick={() => admin({ action: "reset", source: "real" }, "Delete all real player runs?")}
-                className="block w-full rounded-lg px-3 py-2 text-left text-bad hover:bg-night-700 disabled:opacity-50"
+                className="block w-full rounded-lg px-3 py-2 text-left text-bad hover:bg-muted disabled:opacity-50"
               >
                 Delete real runs
               </button>
               {stats && <p className="px-3 pt-1 text-xs text-slate-500">Stored in {stats.store === "local" ? "a local file" : "Supabase"}</p>}
             </div>
           </details>
-          <Link href="/playtest" className="rounded-full bg-gold px-4 py-1.5 font-semibold text-night-950 hover:bg-gold-soft">
+          <Link href="/playtest" className="rounded-full bg-gold px-4 py-1.5 font-semibold text-ink hover:bg-gold-soft">
             Play the level
           </Link>
         </div>
       </header>
 
       {!stats ? (
-        <p className="py-20 text-center text-slate-400">Loading…</p>
+        <p className="py-20 text-center text-slate-600">Loading…</p>
       ) : stats.totals.runs === 0 && !stats.liveRunId ? (
-        <div className="rounded-2xl border border-dashed border-night-600 py-20 text-center">
-          <p className="text-lg text-slate-200">No runs yet</p>
-          <p className="mt-1 text-sm text-slate-400">Play the level, or open Data to add 200 simulated players.</p>
+        <div className="rounded-2xl border border-dashed border-line py-20 text-center">
+          <p className="text-lg text-slate-800">No runs yet</p>
+          <p className="mt-1 text-sm text-slate-600">Play the level, or open Data to add 200 simulated players.</p>
         </div>
       ) : (
         <>
@@ -118,7 +118,7 @@ export default function Monitor() {
             <ABLine stats={stats} />
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="min-w-0">
-                <p className="mb-3 text-sm text-slate-300">Seconds spent on each step</p>
+                <p className="mb-3 text-sm text-slate-700">Seconds spent on each step</p>
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart
                     data={(Object.keys(NODE_LABELS) as (keyof typeof NODE_LABELS)[]).map((k) => ({
@@ -127,13 +127,13 @@ export default function Monitor() {
                       B: +((stats.variants.B.avgNodeMs[k] ?? 0) / 1000).toFixed(1),
                     }))}
                   >
-                    <CartesianGrid stroke="#1c2642" vertical={false} />
-                    <XAxis dataKey="step" stroke="#94a3b8" fontSize={12} tickLine={false} />
-                    <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} width={28} />
-                    <Tooltip cursor={{ fill: "#1c2642" }} contentStyle={{ background: "#121a2f", border: "1px solid #2a3558" }} />
+                    <CartesianGrid stroke="#e5e1d8" vertical={false} />
+                    <XAxis dataKey="step" stroke="#64748b" fontSize={12} tickLine={false} />
+                    <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} width={28} />
+                    <Tooltip cursor={{ fill: "#efece5" }} contentStyle={{ background: "#ffffff", border: "1px solid #d6d1c4" }} />
                     <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="A" name="A · no hints" fill="#fb7a3c" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="B" name="B · hints" fill="#2dd4bf" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="A" name="A · no hints" fill="#ea580c" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="B" name="B · hints" fill="#0d9488" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -143,17 +143,17 @@ export default function Monitor() {
 
           <Section title="Top 3 fixes">
             {stats.recommendations.length === 0 ? (
-              <p className="text-sm text-slate-400">No problem affects more than 10% of players yet.</p>
+              <p className="text-sm text-slate-600">No problem affects more than 10% of players yet.</p>
             ) : (
-              <ol className="divide-y divide-night-700 border-y border-night-700">
+              <ol className="divide-y divide-line border-y border-line">
                 {stats.recommendations.map((r, i) => (
                   <li key={i} className="grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)]">
-                    <span className="font-display text-2xl font-bold text-gold">{i + 1}</span>
+                    <span className="font-display text-2xl font-bold text-gold-ink">{i + 1}</span>
                     <div>
-                      <p className="font-semibold text-slate-100">{r.title}</p>
-                      <p className="mt-1 text-sm text-slate-300">{r.action}</p>
+                      <p className="font-semibold text-slate-900">{r.title}</p>
+                      <p className="mt-1 text-sm text-slate-700">{r.action}</p>
                     </div>
-                    <p className="text-sm text-slate-400 sm:pt-0.5">{r.evidence}</p>
+                    <p className="text-sm text-slate-600 sm:pt-0.5">{r.evidence}</p>
                   </li>
                 ))}
               </ol>
@@ -167,10 +167,10 @@ export default function Monitor() {
                 stats.verdict.label === "Ship B" ? "border-clean/50 bg-clean/10" : stats.verdict.label === "Rework" ? "border-bad/50 bg-bad/10" : "border-warn/50 bg-warn/10"
               }`}
             >
-              <p className="font-display text-3xl font-bold text-white">{stats.verdict.label}</p>
-              <p className="mt-1 text-slate-200">{stats.verdict.reason}</p>
-              <p className="mt-5 text-sm font-semibold text-slate-200">Next steps</p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-300">
+              <p className="font-display text-3xl font-bold text-slate-900">{stats.verdict.label}</p>
+              <p className="mt-1 text-slate-800">{stats.verdict.reason}</p>
+              <p className="mt-5 text-sm font-semibold text-slate-800">Next steps</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
                 {stats.verdict.nextSteps.map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -198,7 +198,7 @@ function FixesBy({ by }: { by: FixesSource }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-4 font-display text-xl font-bold text-gold-soft">{title}</h2>
+      <h2 className="mb-4 font-display text-xl font-bold text-gold-ink">{title}</h2>
       {children}
     </section>
   );
@@ -216,7 +216,7 @@ function ABLine({ stats }: { stats: PlaytestStats }) {
     <dl className="flex flex-wrap gap-x-10 gap-y-3">
       {rows.map(([label, a, b]) => (
         <div key={label}>
-          <dt className="text-sm text-slate-400">{label}</dt>
+          <dt className="text-sm text-slate-600">{label}</dt>
           <dd className="text-2xl font-bold tabular-nums">
             <span className="text-ember">{a}</span>
             <span className="mx-2 text-base font-normal text-slate-500">→</span>
@@ -224,7 +224,7 @@ function ABLine({ stats }: { stats: PlaytestStats }) {
           </dd>
         </div>
       ))}
-      <p className="self-end pb-1 text-sm text-slate-400">
+      <p className="self-end pb-1 text-sm text-slate-600">
         A → B, across {stats.totals.runs} finished runs
       </p>
     </dl>
@@ -245,10 +245,10 @@ function RunList({
   following: boolean;
 }) {
   return (
-    <div className="flex max-h-[560px] flex-col rounded-xl border border-night-700">
-      <div className="flex items-center justify-between border-b border-night-700 px-3 py-2">
-        <p className="text-sm font-semibold text-slate-200">Runs</p>
-        <button onClick={() => onPick(null)} className={`flex items-center gap-1.5 text-xs ${following ? "text-clean" : "text-slate-400 hover:text-slate-200"}`}>
+    <div className="flex max-h-[560px] flex-col rounded-xl border border-line">
+      <div className="flex items-center justify-between border-b border-line px-3 py-2">
+        <p className="text-sm font-semibold text-slate-800">Runs</p>
+        <button onClick={() => onPick(null)} className={`flex items-center gap-1.5 text-xs ${following ? "text-clean" : "text-slate-600 hover:text-slate-800"}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${following ? "bg-clean" : "bg-slate-500"}`} />
           {following ? "Following live" : "Follow live"}
         </button>
@@ -262,16 +262,16 @@ function RunList({
               <button
                 onClick={() => onPick(r.id)}
                 aria-current={r.id === selectedId}
-                className={`grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-2 text-left text-xs hover:bg-night-700 ${r.id === selectedId ? "bg-night-700" : ""}`}
+                className={`grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted ${r.id === selectedId ? "bg-muted" : ""}`}
               >
                 <span className={`rounded text-center font-bold ${r.variant === "A" ? "bg-ember/20 text-ember" : "bg-clean/20 text-clean"}`}>{r.variant}</span>
-                <span className="truncate text-slate-300">
+                <span className="truncate text-slate-700">
                   {r.id === liveId ? <b className="text-bad">Live · </b> : null}
                   {r.source === "sim" ? "Simulated" : "Real player"}
                   {flagged ? <span className="ml-2 text-bad">flagged</span> : null}
                 </span>
                 <span className={`tabular-nums ${n ? "text-ember" : "text-slate-500"}`}>{n ? `${n} issue${n > 1 ? "s" : ""}` : "smooth"}</span>
-                <span className="w-12 text-right tabular-nums text-slate-400">{secs(r.analysis?.durationMs)}</span>
+                <span className="w-12 text-right tabular-nums text-slate-600">{secs(r.analysis?.durationMs)}</span>
               </button>
             </li>
           );
@@ -288,9 +288,9 @@ function SaidDid({ run }: { run: RunSummary }) {
   return (
     <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
       <div>
-        <p className="text-slate-400">Said</p>
+        <p className="text-slate-600">Said</p>
         {run.answers ? (
-          <p className="mt-0.5 text-slate-100">
+          <p className="mt-0.5 text-slate-900">
             &ldquo;{EASE_LABELS[run.answers.ease - 1]}&rdquo;, hardest part: {HARDEST_LABELS[run.answers.hardest].toLowerCase()}
           </p>
         ) : (
@@ -298,8 +298,8 @@ function SaidDid({ run }: { run: RunSummary }) {
         )}
       </div>
       <div>
-        <p className="text-slate-400">Did</p>
-        <p className="mt-0.5 text-slate-100">
+        <p className="text-slate-600">Did</p>
+        <p className="mt-0.5 text-slate-900">
           {a.completed ? `Cleared in ${secs(a.durationMs)}` : "Didn't finish"}, {n} issue{n === 1 ? "" : "s"}
           {a.falls ? `, ${a.falls} fall${a.falls === 1 ? "" : "s"}` : ""}
         </p>
@@ -320,22 +320,22 @@ function SaidVsDid({ stats, onPick }: { stats: PlaytestStats; onPick: (id: strin
   const f = (x: number | null) => (x == null ? "–" : x.toFixed(1));
   return (
     <div className="min-w-0">
-      <p className="mb-3 text-sm text-slate-300">&ldquo;How easy was it to work out what to do?&rdquo; (out of 5)</p>
+      <p className="mb-3 text-sm text-slate-700">&ldquo;How easy was it to work out what to do?&rdquo; (out of 5)</p>
       <dl className="grid grid-cols-3 gap-4">
         <div>
-          <dd className="text-3xl font-bold tabular-nums text-slate-300">{f(s.rawEase)}</dd>
-          <dt className="text-sm text-slate-400">All answers</dt>
+          <dd className="text-3xl font-bold tabular-nums text-slate-700">{f(s.rawEase)}</dd>
+          <dt className="text-sm text-slate-600">All answers</dt>
         </div>
         <div>
           <dd className="text-3xl font-bold tabular-nums text-clean">{f(s.cleanEase)}</dd>
-          <dt className="text-sm text-slate-400">Clean answers</dt>
+          <dt className="text-sm text-slate-600">Clean answers</dt>
         </div>
         <div>
-          <dd className="text-3xl font-bold tabular-nums text-gold">{f(s.didEase)}</dd>
-          <dt className="text-sm text-slate-400">Behaviour</dt>
+          <dd className="text-3xl font-bold tabular-nums text-gold-ink">{f(s.didEase)}</dd>
+          <dt className="text-sm text-slate-600">Behaviour</dt>
         </div>
       </dl>
-      <p className="mt-4 text-sm text-slate-300">
+      <p className="mt-4 text-sm text-slate-700">
         {s.inconsistent} players said it was easy but struggled; {s.careless} rushed the questions.
         {d && d.tp + d.fn > 0 && (
           <>
@@ -348,7 +348,7 @@ function SaidVsDid({ stats, onPick }: { stats: PlaytestStats; onPick: (id: strin
         <ul className="mt-3 space-y-1">
           {flagged.map((r) => (
             <li key={r.id}>
-              <button onClick={() => onPick(r.id)} className="w-full truncate rounded px-2 py-1 text-left text-xs text-slate-400 hover:bg-night-700 hover:text-slate-200">
+              <button onClick={() => onPick(r.id)} className="w-full truncate rounded px-2 py-1 text-left text-xs text-slate-600 hover:bg-muted hover:text-slate-800">
                 Replay: {r.variant}, {r.analysis!.flags.join("; ")}
               </button>
             </li>
