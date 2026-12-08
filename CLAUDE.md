@@ -86,14 +86,14 @@ monitor all read it.
 | Storage | `src/lib/store.ts` (Supabase table `playtest_runs`, or local `.data/db.json`) | Done |
 | 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft, playable: push, plate, bridge, snag step, star all work. Art polish welcome |
 | Game page + 3 questions | `src/app/playtest/page.tsx`, `src/components/playtest/PlaytestGame.tsx` | Done, tested end to end (`/playtest`, `?v=A`/`?v=B` forces a build, `?debug` exposes `window.__game`) |
-| Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/*` | **To do: frontend team** |
+| Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/Monitor.tsx`, `PixelReplay.tsx` | Draft done and tested (`/monitor`, `?key=` for admin). Frontend team: polish, pitch-mode layout, mobile |
 | Pitch | slides, demo script, backup video | To do |
 
 The product is called **Feebacker** (the repo folder is still `questline`). The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
 still works but is no longer the main story. Reuse its styling (`globals.css` tokens:
 night-*, gold, ember, clean, warn, bad; Cinzel display font).
 
-## Monitor spec (for the frontend team)
+## Monitor spec (built as a draft; use this when polishing)
 
 - **Pixel map:** draw on a canvas at about 24 px per tile. Use `tileKind(x + 0.5, z + 0.5, variant, bridgeUp)`
   for each tile. Colours: floor = light stone, void = sky, bridge/ramp/dais = stone with gold
