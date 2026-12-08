@@ -4,6 +4,9 @@ import type { PlayRun } from "@/lib/playtest/types";
 import { getStore } from "@/lib/store";
 
 const SampleSchema = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.union([z.literal(0), z.literal(1)]), z.number(), z.number()]);
+const score = z.number().int().min(1).max(5);
+const rating = z.number().int().min(-5).max(5);
+const hard = z.number().int().min(0).max(5);
 const Body = z.object({
   id: z.string().regex(/^run-[a-z0-9-]+$/).max(60),
   variant: z.enum(["A", "B"]),
@@ -13,7 +16,13 @@ const Body = z.object({
     .array(z.object({ t: z.number(), type: z.enum(["start", "crate_found", "push_start", "plate_on", "island_reached", "star", "fall", "interact_miss", "quit", "timeout"]), x: z.number(), z: z.number() }))
     .max(2000),
   answers: z
-    .object({ ease: z.number().int().min(1).max(5), hardest: z.enum(["crate", "push", "cross", "star", "nothing"]), replay: z.number().int().min(1).max(5), answerMs: z.number().min(0) })
+    .object({
+      ease: score,
+      enjoy: score.optional(),
+      difficulty: z.object({ crate: hard, push: hard, cross: hard, star: hard }).partial().optional(),
+      sections: z.object({ crate: rating, push: rating, cross: rating, star: rating }).partial().optional(),
+      answerMs: z.number().min(0),
+    })
     .nullable(),
 });
 

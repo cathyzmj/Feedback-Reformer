@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { FRICTION } from "@/lib/playtest/detect";
-import { EASE_LABELS, HARDEST_LABELS } from "@/lib/playtest/questions";
+import { EASE_LABELS, ENJOY_LABELS, HARDEST_LABELS, SECTIONS, signed } from "@/lib/playtest/questions";
 import type { RunSummary } from "@/lib/playtest/types";
 import { secs } from "./labels";
 import PixelReplay from "./PixelReplay";
@@ -49,9 +49,29 @@ function SaidDid({ run }: { run: RunSummary }) {
       <div>
         <p className="text-slate-600">Said</p>
         {run.answers ? (
-          <p className="mt-0.5 text-slate-900">
-            &ldquo;{EASE_LABELS[run.answers.ease - 1]}&rdquo;, hardest part: {HARDEST_LABELS[run.answers.hardest].toLowerCase()}
-          </p>
+          <>
+            <p className="mt-0.5 text-slate-900">
+              &ldquo;{EASE_LABELS[run.answers.ease - 1]}&rdquo;
+              {run.answers.enjoy ? `, enjoyed it: ${ENJOY_LABELS[run.answers.enjoy - 1].toLowerCase()}` : ""}
+              {run.answers.hardest ? `, hardest part: ${HARDEST_LABELS[run.answers.hardest].toLowerCase()}` : ""}
+            </p>
+            {(
+              [
+                ["Hard (0–5)", run.answers.difficulty, String],
+                ["Enjoyed", run.answers.sections, signed],
+              ] as const
+            ).map(
+              ([title, values, print]) =>
+                values && (
+                  <p key={title} className="mt-0.5 text-slate-600">
+                    {title}:{" "}
+                    {SECTIONS.filter((x) => values[x.id] !== undefined)
+                      .map((x) => `${x.short} ${print(values[x.id]!)}`)
+                      .join(" · ")}
+                  </p>
+                ),
+            )}
+          </>
         ) : (
           <p className="mt-0.5 text-slate-500">{run.live ? "Still playing" : "No answers"}</p>
         )}

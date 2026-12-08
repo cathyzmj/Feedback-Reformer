@@ -4,7 +4,8 @@
 
 import { analyzeRun } from "./detect";
 import { BRIDGE, CRATE_START, DAIS, PLATE, SPAWN, STAR, dist } from "./level";
-import type { EventType, GameEvent, HardestPart, PlayRun, Sample, StatedAnswers, Variant } from "./types";
+import type { EventType, GameEvent, PlayRun, Sample, StatedAnswers, Variant } from "./types";
+import { reachedSections, SECTIONS } from "./questions";
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -117,19 +118,10 @@ class Walker {
   }
 }
 
-const PART_FOR_BADGE: Record<string, HardestPart> = {
-  CAMERA_PAN_LOOP: "crate",
-  LOW_AFFORDANCE: "push",
-  CAUSAL_DISCONNECT: "cross",
-  GEOMETRY_SNAG: "star",
-};
-const PARTS: HardestPart[] = ["crate", "push", "cross", "star", "nothing"];
-
 function simulateOne(i: number, variant: Variant, seed: number, now: number): PlayRun {
   const rnd = mulberry32(seed * 1000 + i);
   const tr = traitsFor(variant, rnd);
   const w = new Walker(rnd);
-  const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
   const done = () => w.events.some((e) => e.type === "quit");
   const quit = () => {
     w.idle(800);
@@ -209,16 +201,29 @@ function simulateOne(i: number, variant: Variant, seed: number, now: number): Pl
   const base = analyzeRun({ samples: w.samples, events: w.events, answers: null });
   const struggled = base.didEase <= 3;
   const style: AnswerStyle = rnd() < 0.22 ? "careless" : rnd() < (struggled ? 0.3 : 0.1) ? "inflater" : "honest";
-  const frictionBadge = base.badges.find((b) => b.type !== "FAST_PROGRESSION");
   let answers: StatedAnswers;
   const clamp5 = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
+  const reached = reachedSections(w.events);
+  const rate = (score: (s: (typeof SECTIONS)[number]) => number, min = -5) =>
+    Object.fromEntries(SECTIONS.filter((s) => reached.includes(s.id)).map((s) => [s.id, Math.max(min, Math.min(5, Math.round(score(s))))]));
   if (style === "careless")
-    answers = { ease: rnd() < 0.8 ? 5 : 4, hardest: rnd() < 0.6 ? "crate" : pick(PARTS), replay: 5, answerMs: Math.round(900 + rnd() * 2900) };
-  else if (style === "inflater") answers = { ease: 4 + Math.round(rnd()), hardest: "nothing", replay: clamp5(4 + rnd()), answerMs: Math.round(4000 + rnd() * 6000) };
+    answers = { ease: rnd() < 0.8 ? 5 : 4, enjoy: 5, difficulty: rate(() => 0, 0), sections: rate(() => 5), answerMs: Math.round(900 + rnd() * 2900) };
+  else if (style === "inflater")
+    answers = { ease: 4 + Math.round(rnd()), enjoy: clamp5(4 + rnd()), difficulty: rate(() => rnd(), 0), sections: rate(() => 2 + rnd() * 3), answerMs: Math.round(4000 + rnd() * 6000) };
   else {
-    const ease = clamp5(base.didEase - 0.6 + (rnd() - 0.5) * 1.4);
-    const hardest = frictionBadge ? PART_FOR_BADGE[frictionBadge.type] : rnd() < 0.7 ? "nothing" : pick(PARTS);
-    answers = { ease, hardest, replay: clamp5(ease - 0.5 + rnd() * 1.5), answerMs: Math.round(2800 + rnd() * 10000) };
+    // Honest players call the parts where they got stuck (or gave up) hard, and dislike them
+    const stuck = new Set(base.badges.filter((b) => b.type !== "FAST_PROGRESSION").map((b) => b.node));
+    if (!base.completed) stuck.add(SECTIONS[reached.length - 1].node);
+    const sections = rate((s) => (stuck.has(s.node) ? -3 : 3) + (rnd() - 0.5) * 3);
+    const values = Object.values(sections) as number[];
+    const average = values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
+    answers = {
+      ease: clamp5(base.didEase - 0.6 + (rnd() - 0.5) * 1.4),
+      enjoy: clamp5(3 + average / 2 + (rnd() - 0.5)),
+      difficulty: rate((s) => (stuck.has(s.node) ? 4 : 1) + (rnd() - 0.5) * 2, 0),
+      sections,
+      answerMs: Math.round(2800 + rnd() * 10000),
+    };
   }
 
   const created = new Date(now - (200 - i) * 7 * 60 * 1000).toISOString();

@@ -3,8 +3,9 @@
 // Screen 2: what the data says. A vs B headline numbers, where the time goes,
 // which problems hit how many players, and what players said vs what they did.
 
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FRICTION } from "@/lib/playtest/detect";
+import { QUESTIONS, SECTIONS, signed } from "@/lib/playtest/questions";
 import type { PlaytestStats } from "@/lib/playtest/types";
 import { BADGE_LABELS, pct, secs } from "./labels";
 
@@ -21,6 +22,10 @@ export default function DataView({ stats, onOpen }: { stats: PlaytestStats; onOp
     A: Math.round(stats.variants.A.badgeRate[b] * 100),
     B: Math.round(stats.variants.B.badgeRate[b] * 100),
   }));
+  const { A: saidA, B: saidB } = stats.ratings;
+  const enjoyment = SECTIONS.map((s) => ({ name: s.short, A: round1(saidA.sections[s.id]), B: round1(saidB.sections[s.id]) }));
+  const difficulty = SECTIONS.map((s) => ({ name: s.short, A: round1(saidA.difficulty[s.id]), B: round1(saidB.difficulty[s.id]) }));
+  const hasRatings = enjoyment.some((e) => e.A !== null || e.B !== null);
   return (
     <div className="space-y-8">
       <ABLine stats={stats} />
@@ -28,12 +33,24 @@ export default function DataView({ stats, onOpen }: { stats: PlaytestStats; onOp
         <Compare title="Seconds spent on each step" data={steps} />
         <Compare title="Share of players who hit each problem (%)" data={problems} />
       </div>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        {hasRatings ? (
+          <>
+            <Compare title="How hard players found each part (0 to 5)" data={difficulty} />
+            <Compare title="How much players enjoyed each part (−5 to +5)" data={enjoyment} signedScale />
+          </>
+        ) : (
+          <p className="text-sm text-slate-600">No ratings for each part yet. They appear once players answer the new questions.</p>
+        )}
+      </div>
       <SaidVsDid stats={stats} onPick={onOpen} />
     </div>
   );
 }
 
-function Compare({ title, data }: { title: string; data: { name: string; A: number; B: number }[] }) {
+const round1 = (n: number | null) => (n === null ? null : +n.toFixed(1));
+
+function Compare({ title, data, signedScale }: { title: string; data: { name: string; A: number | null; B: number | null }[]; signedScale?: boolean }) {
   return (
     <div className="min-w-0">
       <h3 className="mb-3 text-sm font-semibold text-slate-800">{title}</h3>
@@ -41,7 +58,15 @@ function Compare({ title, data }: { title: string; data: { name: string; A: numb
         <BarChart data={data}>
           <CartesianGrid stroke="#e5e1d8" vertical={false} />
           <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} interval={0} />
-          <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} width={28} />
+          <YAxis
+            stroke="#64748b"
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+            width={28}
+            {...(signedScale ? { domain: [-5, 5], ticks: [-5, 0, 5], tickFormatter: (v: number) => signed(v) } : {})}
+          />
+          {signedScale && <ReferenceLine y={0} stroke="#64748b" />}
           <Tooltip cursor={{ fill: "#efece5" }} contentStyle={{ background: "#ffffff", border: "1px solid #d6d1c4" }} />
           <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="A" name="A · no hints" fill="#ea580c" radius={[3, 3, 0, 0]} />
@@ -59,6 +84,7 @@ function ABLine({ stats }: { stats: PlaytestStats }) {
     ["Clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
     ["Finished", pct(A.completionRate), pct(B.completionRate)],
     ["Wasted movement", pct(A.avgRedundancy), pct(B.avgRedundancy)],
+    ["Enjoyed it (out of 5)", stats.ratings.A.enjoy?.toFixed(1) ?? "–", stats.ratings.B.enjoy?.toFixed(1) ?? "–"],
   ];
   return (
     <dl className="flex flex-wrap gap-x-10 gap-y-3">
@@ -86,7 +112,7 @@ function SaidVsDid({ stats, onPick }: { stats: PlaytestStats; onPick: (id: strin
   const f = (x: number | null) => (x == null ? "–" : x.toFixed(1));
   return (
     <div className="min-w-0">
-      <p className="mb-3 text-sm text-slate-700">&ldquo;How easy was it to work out what to do?&rdquo; (out of 5)</p>
+      <p className="mb-3 text-sm text-slate-700">&ldquo;{QUESTIONS[0].prompt}&rdquo; (out of 5)</p>
       <dl className="grid grid-cols-3 gap-4">
         <div>
           <dd className="text-3xl font-bold tabular-nums text-slate-700">{f(s.rawEase)}</dd>

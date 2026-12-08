@@ -12,7 +12,8 @@
 
 import { z } from "zod";
 import type { Store } from "../store";
-import type { BadgeType, FixesSource, PlaytestStats, Recommendation } from "./types";
+import { SECTIONS, signed } from "./questions";
+import type { BadgeType, FixesSource, PlaytestStats, Recommendation, Variant } from "./types";
 
 // OpenRouter models. Any model that supports JSON output works. The backup is tried when the
 // main model errors, times out, returns bad JSON or uses numbers that aren't in the data.
@@ -85,9 +86,13 @@ function factsFor(s: PlaytestStats): string {
   const e = s.saidVsDid;
   if (e.rawEase !== null && e.cleanEase !== null && e.didEase !== null) {
     lines.push(
-      `Survey "How easy was it to work out what to do?" (out of 5): all answers ${e.rawEase.toFixed(1)}, clean answers ${e.cleanEase.toFixed(1)}, behaviour-based ${e.didEase.toFixed(1)}. ${e.inconsistent} players said easy but struggled; ${e.careless} rushed the questions.`,
+      `Survey "How easy was it to figure out what to do?" (out of 5): all answers ${e.rawEase.toFixed(1)}, clean answers ${e.cleanEase.toFixed(1)}, behaviour-based ${e.didEase.toFixed(1)}. ${e.inconsistent} players said easy but struggled; ${e.careless} rushed the questions.`,
     );
   }
+  const said = (v: Variant) => SECTIONS.map((x) => (s.ratings[v].sections[x.id] === null ? "" : `${x.label.toLowerCase()} ${signed(s.ratings[v].sections[x.id]!, 1)}`)).filter(Boolean).join("; ");
+  if (said("A") && said("B")) lines.push(`How much players enjoyed each part, on a -5 to +5 scale (clean answers). A: ${said("A")}. B: ${said("B")}.`);
+  const hardest = (v: Variant) => SECTIONS.map((x) => (s.ratings[v].difficulty[x.id] === null ? "" : `${x.label.toLowerCase()} ${s.ratings[v].difficulty[x.id]!.toFixed(1)}`)).filter(Boolean).join("; ");
+  if (hardest("A") && hardest("B")) lines.push(`How hard players found each part, 0 to 5 (clean answers). A: ${hardest("A")}. B: ${hardest("B")}.`);
   lines.push("", "Rule-based draft fixes (rewrite and re-rank as you see fit):");
   for (const r of s.recommendations) lines.push(`- ${r.title}. ${r.action} Evidence: ${r.evidence}`);
   return lines.join("\n");
@@ -102,7 +107,7 @@ function numbersOk(fixes: { title: string; action: string; evidence: string }[],
 
 function fingerprint(s: PlaytestStats): string {
   const { A, B } = s.variants;
-  return JSON.stringify([s.source, s.totals.runs, A.badgeRate, B.badgeRate, A.avgDurationMs, B.avgDurationMs, s.saidVsDid.cleanEase]);
+  return JSON.stringify([s.source, s.totals.runs, A.badgeRate, B.badgeRate, A.avgDurationMs, B.avgDurationMs, s.saidVsDid.cleanEase, s.ratings]);
 }
 
 /** Pull the JSON object out of a reply that may have text or code fences around it. */
@@ -142,7 +147,7 @@ async function ask(model: string, facts: string, apiKey: string): Promise<Recomm
 function post(model: string, facts: string, apiKey: string, reasoningOff: boolean) {
   return fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "X-Title": "Feedbacker" },
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "X-Title": "Breadcrumb" },
     body: JSON.stringify({
       model,
       temperature: 0.2,

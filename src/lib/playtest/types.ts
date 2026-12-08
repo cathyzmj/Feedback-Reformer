@@ -50,14 +50,18 @@ export interface Badge {
   detail: string; // e.g. "3.4s near crate, no push"
 }
 
-// The 3 multiple-choice questions after the level (labels in questions.ts)
-export type HardestPart = "crate" | "push" | "cross" | "star" | "nothing";
+// The 4 questions after the level (labels in questions.ts)
+export type SectionId = "crate" | "push" | "cross" | "star"; // in the order players meet them
+export type HardestPart = SectionId | "nothing"; // old question, only on runs saved before the chart
 
 export interface StatedAnswers {
-  ease: number; // Q1 1-5 "How easy was it to work out what to do?"
-  hardest: HardestPart; // Q2 "Which part was hardest?"
-  replay: number; // Q3 1-5 "Would you play more levels like this?"
-  answerMs: number; // total time spent answering all three
+  ease: number; // Q1 1-5 "How easy was it to figure out what to do?"
+  enjoy?: number; // Q2 1-5 "Overall, how much did you enjoy this level?"
+  difficulty?: Partial<Record<SectionId, number>>; // Q3 "Which part was hardest?" 0..5 per part, 5 = very hard
+  sections?: Partial<Record<SectionId, number>>; // Q4 enjoyment per part, -5..+5, 0 = neutral
+  hardest?: HardestPart; // old runs only
+  replay?: number; // old runs only
+  answerMs: number; // total time spent answering all four
 }
 
 export interface RunAnalysis {
@@ -119,6 +123,13 @@ export interface VariantInsight {
   avgFalls: number;
 }
 
+export interface RatingInsight {
+  answers: number;
+  enjoy: number | null; // mean 1-5
+  sections: Record<SectionId, number | null>; // mean enjoyment -5..+5, from players who reached that part
+  difficulty: Record<SectionId, number | null>; // mean 0..5, same players
+}
+
 export interface Recommendation {
   priority: "P1" | "P2" | "P3";
   title: string;
@@ -151,6 +162,7 @@ export interface PlaytestStats {
     inconsistent: number;
     careless: number;
   };
+  ratings: Record<Variant, RatingInsight>; // clean answers only
   detection: { tp: number; fp: number; fn: number; tn: number } | null; // sim only
   recommendations: Recommendation[]; // top 3, most severe first
   moreRecommendations?: Recommendation[]; // everything below the top 3 (rules only), most severe first

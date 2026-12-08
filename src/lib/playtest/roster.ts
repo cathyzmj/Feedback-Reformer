@@ -5,7 +5,7 @@ import { FRICTION } from "./detect";
 import type { RunSummary, Variant } from "./types";
 
 export const HOME_PLAY_MS = 15000; // the home screen stops both games after 15 s
-export const LAST_REAL_RUN_KEY = "feedbacker.lastRealRun";
+export const LAST_REAL_RUN_KEY = "breadcrumb.lastRealRun";
 
 const frictionBefore = (r: RunSummary, ms: number) =>
   r.analysis?.badges.filter((b) => FRICTION.includes(b.type) && b.t0 < ms).length ?? 0;

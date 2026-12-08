@@ -1,7 +1,7 @@
 "use client";
 
 // Game page: assign A/B, play the 3D level (engine.ts), stream telemetry to the
-// server every 2 s so the monitor can follow live, then ask 3 multiple-choice questions.
+// server every 2 s so the monitor can follow live, then ask 4 questions.
 //
 // UI rule: everything in this file is the same for build A and build B. The only
 // differences between the builds live in the level itself (engine.ts), so the
@@ -9,16 +9,17 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { EASE_LABELS, HARDEST_LABELS, QUESTIONS, REPLAY_LABELS } from "@/lib/playtest/questions";
+import { reachedSections } from "@/lib/playtest/questions";
 import type {
   AssignRunResponse,
-  HardestPart,
   PlaytestStats,
   RunAnalysis,
   SaveRunRequest,
+  SectionId,
   StatedAnswers,
 } from "@/lib/playtest/types";
 import { createGame, type GameHandle } from "./engine";
+import Questions, { type Answers } from "./Questions";
 import TouchPad from "./TouchPad";
 
 // A phone held upright still gets a horizontal game: turn the page 90 degrees. Once the
@@ -30,7 +31,6 @@ type Phase = "assigning" | "intro" | "playing" | "questions" | "sending" | "done
 type Device = "ok" | "no-webgl";
 
 const LIVE_POST_MS = 2000;
-const ADVANCE_MS = 280; // pause after picking an answer, so the choice registers before the next question
 
 /** Can this browser draw the 3D level? */
 function checkDevice(): Device {
@@ -53,10 +53,7 @@ export default function PlaytestGame() {
   const [elapsed, setElapsed] = useState(0);
   const [finished, setFinished] = useState(false); // reached the star (vs gave up)
   const [showKeys, setShowKeys] = useState(true);
-  const [step, setStep] = useState(0); // which question is on screen
-  const [ease, setEase] = useState<number | null>(null);
-  const [hardest, setHardest] = useState<HardestPart | null>(null);
-  const [replay, setReplay] = useState<number | null>(null);
+  const [reached, setReached] = useState<SectionId[]>([]); // parts of the level they got to
   const [result, setResult] = useState<RunAnalysis | null>(null);
   const [avgMs, setAvgMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +100,7 @@ export default function PlaytestGame() {
     post(payload(true, null)).catch(() => undefined);
     qStartRef.current = performance.now();
     setFinished(reachedStar);
-    setStep(0);
+    setReached(reachedSections(gameRef.current!.events()));
     setPhase("questions");
     if (reachedStar) {
       import("canvas-confetti")
@@ -146,14 +143,9 @@ export default function PlaytestGame() {
     endPlay(false);
   }
 
-  function pick<T>(set: (v: T) => void, v: T) {
-    set(v);
-    if (step < 2) window.setTimeout(() => setStep((s) => Math.min(2, s + 1)), ADVANCE_MS);
-  }
-
-  async function submit() {
-    if (ease === null || hardest === null || replay === null || !run) return;
-    const answers: StatedAnswers = { ease, hardest, replay, answerMs: Math.round(performance.now() - qStartRef.current) };
+  async function submit(given: Answers) {
+    if (!run) return;
+    const answers: StatedAnswers = { ...given, answerMs: Math.round(performance.now() - qStartRef.current) };
     setPhase("sending");
     try {
       const res = await post(payload(false, answers));
@@ -170,8 +162,6 @@ export default function PlaytestGame() {
       setPhase("questions");
     }
   }
-
-  const answered = [ease, hardest, replay].filter((v) => v !== null).length;
 
   return (
     <main className={`relative h-dvh w-full overflow-hidden bg-[#cfe2f3] text-slate-800 ${phase === "playing" ? `select-none ${SIDEWAYS}` : ""}`}>
@@ -251,7 +241,7 @@ export default function PlaytestGame() {
                 </div>
 
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                  About a minute to play, then <b>3 quick questions</b>.
+                  About a minute to play, then <b>4 quick questions</b>.
                 </p>
 
                 {device === "no-webgl" && !error && (
@@ -277,66 +267,11 @@ export default function PlaytestGame() {
                 <div className="text-center">
                   <p className="font-display text-2xl font-bold text-slate-900">{finished ? "★ Star collected!" : "Run ended"}</p>
                   <p className="mt-1 text-sm text-slate-600">
-                    {finished ? "Nice. Three quick questions and you're done." : "No problem. Three quick questions and you're done."}
+                    {finished ? "Nice. Four quick questions and you're done." : "No problem. Four quick questions and you're done."}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-800">
-                    Question {step + 1} of 3
-                  </p>
-                  <div className="flex gap-1.5" aria-hidden>
-                    {[0, 1, 2].map((i) => (
-                      <span key={i} className={`h-2 w-6 rounded-full transition ${i <= step ? "bg-amber-400" : "bg-slate-200"}`} />
-                    ))}
-                  </div>
-                </div>
-
-                <div key={step} className="animate-[fadein_.2s_ease-out]">
-                  {step === 0 && (
-                    <Scale prompt={QUESTIONS[0].prompt} labels={EASE_LABELS} value={ease} onChange={(v) => pick(setEase, v)} />
-                  )}
-                  {step === 1 && (
-                    <List
-                      prompt={QUESTIONS[1].prompt}
-                      options={(Object.keys(HARDEST_LABELS) as HardestPart[]).map((k) => [k, HARDEST_LABELS[k]])}
-                      value={hardest}
-                      onChange={(v) => pick(setHardest, v)}
-                    />
-                  )}
-                  {step === 2 && (
-                    <Scale prompt={QUESTIONS[2].prompt} labels={REPLAY_LABELS} value={replay} onChange={(v) => pick(setReplay, v)} />
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setStep((s) => Math.max(0, s - 1))}
-                    disabled={step === 0 || phase === "sending"}
-                    className="rounded-full border border-slate-300 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 disabled:invisible"
-                  >
-                    Back
-                  </button>
-                  {step < 2 ? (
-                    <button
-                      type="button"
-                      onClick={() => setStep((s) => s + 1)}
-                      disabled={(step === 0 ? ease : hardest) === null}
-                      className="ml-auto rounded-full border border-slate-300 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 disabled:invisible"
-                    >
-                      Next
-                    </button>
-                  ) : (
-                    <button
-                      onClick={submit}
-                      disabled={phase === "sending" || answered < 3}
-                      className="ml-auto flex-1 rounded-full bg-amber-400 py-3 font-semibold text-amber-950 transition hover:bg-amber-300 disabled:opacity-50"
-                    >
-                      {phase === "sending" ? "Sending…" : answered < 3 ? "Pick an answer to finish" : "Finish"}
-                    </button>
-                  )}
-                </div>
+                <Questions reached={reached} sending={phase === "sending"} onSubmit={submit} />
               </div>
             )}
 
@@ -403,72 +338,5 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
       <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
       {note && <p className="mt-1 text-xs text-slate-600">{note}</p>}
     </div>
-  );
-}
-
-/** 1-5 scale: five big buttons in a row, each with its number and label. */
-function Scale({ prompt, labels, value, onChange }: { prompt: string; labels: string[]; value: number | null; onChange: (v: number) => void }) {
-  return (
-    <fieldset>
-      <legend className="mb-3 text-lg font-semibold text-slate-900">{prompt}</legend>
-      <div className="grid grid-cols-5 gap-2">
-        {labels.map((label, i) => {
-          const v = i + 1;
-          const on = value === v;
-          return (
-            <button
-              key={label}
-              type="button"
-              onClick={() => onChange(v)}
-              aria-pressed={on}
-              className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 px-1 py-2 text-center transition ${
-                on ? "border-amber-500 bg-amber-100 text-amber-950" : "border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50"
-              }`}
-            >
-              <span className="font-display text-xl font-bold">{v}</span>
-              <span className="text-[11px] leading-tight">{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Pick-one list with large rows. */
-function List<T extends string>({
-  prompt,
-  options,
-  value,
-  onChange,
-}: {
-  prompt: string;
-  options: [T, string][];
-  value: T | null;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-3 text-lg font-semibold text-slate-900">{prompt}</legend>
-      <div className="grid gap-2">
-        {options.map(([v, label]) => {
-          const on = value === v;
-          return (
-            <button
-              key={v}
-              type="button"
-              onClick={() => onChange(v)}
-              aria-pressed={on}
-              className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm transition ${
-                on ? "border-amber-500 bg-amber-100 font-semibold text-amber-950" : "border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50"
-              }`}
-            >
-              <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${on ? "border-amber-600 bg-amber-500" : "border-slate-300"}`} />
-              {label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
   );
 }

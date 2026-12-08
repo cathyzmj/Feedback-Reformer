@@ -477,7 +477,8 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
   // ---------------- input ----------------
   const onKey = (down: boolean) => (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
-    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "q", "e", "f"].includes(k)) e.preventDefault();
+    // Once the run is over, leave the keys to the question screens
+    if (!st.finished && ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "q", "e", "f"].includes(k)) e.preventDefault();
     if (down && !keys.has(k)) {
       if (k === "f") emit("interact_miss", false); // nothing here needs F: pushing is walking into things
       if (k === " " && st.grounded) {

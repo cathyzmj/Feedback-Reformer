@@ -3,17 +3,18 @@
 // Player side. Two games start together and stop after 15 s:
 //   left  = a real player on build B (hints), playing with the keyboard
 //   right = one of the 200 simulated players on build A (no hints), replayed in 3D
-// Feedbacker's tags pop up on both as they're detected. Then the real player answers 3 questions.
+// Breadcrumb's tags pop up on both as they're detected. Then the real player answers 4 questions.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FRICTION } from "@/lib/playtest/detect";
-import { EASE_LABELS, HARDEST_LABELS, QUESTIONS, REPLAY_LABELS } from "@/lib/playtest/questions";
+import { reachedSections } from "@/lib/playtest/questions";
 import { HOME_PLAY_MS, LAST_REAL_RUN_KEY, pickFeatured } from "@/lib/playtest/roster";
-import type { AssignRunResponse, Badge, HardestPart, PlayRun, RunAnalysis, RunSummary, SaveRunRequest, StatedAnswers } from "@/lib/playtest/types";
+import type { AssignRunResponse, Badge, PlayRun, RunAnalysis, RunSummary, SaveRunRequest, SectionId, StatedAnswers } from "@/lib/playtest/types";
 import { createGame, type GameHandle } from "../playtest/engine";
+import Questions, { type Answers } from "../playtest/Questions";
 import TouchPad from "../playtest/TouchPad";
 
 type Phase = "loading" | "ready" | "playing" | "questions" | "sending" | "done";
@@ -42,9 +43,7 @@ export default function HomeStage() {
   const [elapsed, setElapsed] = useState(0);
   const [realBadges, setRealBadges] = useState<Badge[]>([]);
   const [realResult, setRealResult] = useState<RunAnalysis | null>(null);
-  const [ease, setEase] = useState<number | null>(null);
-  const [hardest, setHardest] = useState<HardestPart | null>(null);
-  const [replay, setReplay] = useState<number | null>(null);
+  const [reached, setReached] = useState<SectionId[]>([]);
   const [error, setError] = useState<string | null>(null);
   const qr = useSyncExternalStore(subscribe, playUrl, () => "");
 
@@ -99,6 +98,7 @@ export default function HomeStage() {
     real.current?.quit("timeout"); // no-op if the star was already collected
     post(payload(true, null)).catch(() => undefined);
     qStart.current = performance.now();
+    setReached(reachedSections(real.current?.events() ?? []));
     setPhase("questions");
   }
 
@@ -127,9 +127,8 @@ export default function HomeStage() {
     setPhase("playing");
   }
 
-  async function submit() {
-    if (ease === null || hardest === null || replay === null) return;
-    const answers: StatedAnswers = { ease, hardest, replay, answerMs: Math.round(performance.now() - qStart.current) };
+  async function submit(given: Answers) {
+    const answers: StatedAnswers = { ...given, answerMs: Math.round(performance.now() - qStart.current) };
     setPhase("sending");
     try {
       setRealResult(await post(payload(false, answers)));
@@ -149,7 +148,7 @@ export default function HomeStage() {
     <main className="flex h-dvh min-h-[560px] flex-col gap-3 overflow-hidden bg-page px-4 pb-3 pt-3 sm:px-6">
       <header className="flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
-          <h1 className="font-display text-2xl font-bold text-gold-ink">Feedbacker</h1>
+          <h1 className="font-display text-2xl font-bold text-gold-ink">Breadcrumb</h1>
           <span className="hidden text-sm text-slate-600 sm:inline">Player side · Skyward Courtyard playtest</span>
         </div>
         <Link href="/monitor" className="rounded-full border border-line bg-surface px-4 py-1.5 text-sm font-semibold text-slate-800 hover:border-gold">
@@ -176,25 +175,8 @@ export default function HomeStage() {
           )}
           {(phase === "questions" || phase === "sending") && (
             <Veil wide>
-              <div className="space-y-3 text-left">
-                <p className="text-xs uppercase tracking-[0.25em] text-gold-ink">{timeUp ? "Time's up · " : ""}3 quick questions</p>
-                <Choice prompt={QUESTIONS[0].prompt} options={EASE_LABELS.map((l, i) => [i + 1, l])} value={ease} onChange={setEase} />
-                <Choice
-                  prompt={QUESTIONS[1].prompt}
-                  options={(Object.keys(HARDEST_LABELS) as HardestPart[]).map((k) => [k, HARDEST_LABELS[k]])}
-                  value={hardest}
-                  onChange={setHardest}
-                  column
-                />
-                <Choice prompt={QUESTIONS[2].prompt} options={REPLAY_LABELS.map((l, i) => [i + 1, l])} value={replay} onChange={setReplay} />
-                <button
-                  onClick={submit}
-                  disabled={phase === "sending" || ease === null || hardest === null || replay === null}
-                  className="w-full rounded-full bg-gold py-2.5 font-semibold text-ink hover:bg-gold-soft disabled:opacity-50"
-                >
-                  {phase === "sending" ? "Sending…" : ease === null || hardest === null || replay === null ? "Answer all 3 to finish" : "Finish"}
-                </button>
-              </div>
+              <p className="mb-2 text-left text-sm font-semibold text-slate-700">{timeUp ? "Time's up. " : ""}4 quick questions</p>
+              <Questions reached={reached} sending={phase === "sending"} onSubmit={submit} />
             </Veil>
           )}
           {phase === "done" && realResult && (
@@ -222,7 +204,7 @@ export default function HomeStage() {
 
       <footer className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
         <p className="hidden text-sm text-slate-600 sm:block">
-          Both games stop after 15 seconds. Feedbacker tags friction as it happens, then checks what the player says against what they did.
+          Both games stop after 15 seconds. Breadcrumb tags friction as it happens, then checks what the player says against what they did.
         </p>
         <div className="flex flex-col items-center gap-1">
           {error ? (
@@ -320,42 +302,8 @@ function Pane({
 
 function Veil({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#cfe2f3]/70 p-3 backdrop-blur-sm">
-      <div className={`w-full rounded-2xl border border-gold/40 bg-white/95 p-4 text-center shadow-xl ${wide ? "max-w-md" : "max-w-sm"}`}>{children}</div>
+    <div className="absolute inset-0 z-20 flex overflow-y-auto bg-[#cfe2f3]/70 p-3 backdrop-blur-sm">
+      <div className={`m-auto w-full rounded-2xl border border-gold/40 bg-white/95 p-4 text-center shadow-xl ${wide ? "max-w-md" : "max-w-sm"}`}>{children}</div>
     </div>
-  );
-}
-
-function Choice<T extends string | number>({
-  prompt,
-  options,
-  value,
-  onChange,
-  column,
-}: {
-  prompt: string;
-  options: [T, string][];
-  value: T | null;
-  onChange: (v: T) => void;
-  column?: boolean;
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-2 font-medium">{prompt}</legend>
-      <div className={column ? "grid gap-1.5" : "grid grid-cols-5 gap-1.5"}>
-        {options.map(([v, label]) => (
-          <button
-            key={String(v)}
-            type="button"
-            onClick={() => onChange(v)}
-            className={`rounded-lg border px-2 py-2 text-xs transition ${
-              value === v ? "border-amber-500 bg-amber-100 font-semibold text-amber-900" : "border-slate-200 bg-white hover:border-amber-300"
-            } ${column ? "text-left text-sm" : ""}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
   );
 }

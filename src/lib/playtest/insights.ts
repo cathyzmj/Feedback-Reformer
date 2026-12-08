@@ -2,11 +2,13 @@
 // recommendations and a verdict. Pure function, no I/O.
 
 import { FRICTION } from "./detect";
+import { reachedSections, SECTIONS, signed } from "./questions";
 import { simUnreliable } from "./simulate";
 import type {
   BadgeType,
   NodeId,
   PlaytestStats,
+  RatingInsight,
   Recommendation,
   RunSource,
   RunSummary,
@@ -42,6 +44,20 @@ function variantInsight(variant: Variant, runs: RunSummary[]): VariantInsight {
     avgRedundancy: mean(rs.map((r) => r.analysis!.pathRedundancy)) ?? 0,
     avgFalls: mean(rs.map((r) => r.analysis!.falls)) ?? 0,
   };
+}
+
+/** What players said about difficulty and enjoyment. A part only counts for players who got there. */
+function ratingInsight(variant: Variant, clean: RunSummary[]): RatingInsight {
+  const rs = clean.filter((r) => r.variant === variant);
+  const perPart = (field: "sections" | "difficulty") =>
+    Object.fromEntries(
+      SECTIONS.map((s) => [
+        s.id,
+        mean(rs.filter((r) => reachedSections(r.events).includes(s.id)).map((r) => r.answers![field]?.[s.id]).filter((v): v is number => v !== undefined)),
+      ]),
+    ) as RatingInsight["sections"];
+  const enjoy = mean(rs.map((r) => r.answers!.enjoy).filter((v): v is number => v !== undefined));
+  return { answers: rs.length, enjoy, sections: perPart("sections"), difficulty: perPart("difficulty") };
 }
 
 const REC_COPY: Record<Exclude<BadgeType, "FAST_PROGRESSION">, { title: string; action: string; node: NodeId; what: string }> = {
@@ -87,6 +103,8 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
     careless: answered.filter((r) => r.analysis!.careless).length,
   };
 
+  const ratings = { A: ratingInsight("A", clean), B: ratingInsight("B", clean) };
+
   let detection: PlaytestStats["detection"] = null;
   const sims = finished.filter((r) => r.source === "sim" && r.answers);
   if (sims.length) {
@@ -108,11 +126,18 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
     if (worst < 0.1) continue;
     const priority = worst >= 0.35 ? "P1" : worst >= 0.2 ? "P2" : "P3";
     const fixed = A.badgeRate[b] - B.badgeRate[b] >= 0.15;
+    const part = SECTIONS.find((s) => s.node === copy.node)!;
+    const [hardA, hardB] = [ratings.A.difficulty[part.id], ratings.B.difficulty[part.id]];
+    const [funA, funB] = [ratings.A.sections[part.id], ratings.B.sections[part.id]];
+    const said =
+      hardA === null || hardB === null || funA === null || funB === null
+        ? ""
+        : ` Players rated this part ${hardA.toFixed(1)} (A) vs ${hardB.toFixed(1)} (B) out of 5 for difficulty, and ${signed(funA, 1)} vs ${signed(funB, 1)} for enjoyment.`;
     recommendations.push({
       priority,
       title: copy.title,
       action: fixed ? `${copy.action} B's version already cuts it from ${pct(A.badgeRate[b])} to ${pct(B.badgeRate[b])}: ship it.` : copy.action,
-      evidence: `${pct(A.badgeRate[b])} of A players vs ${pct(B.badgeRate[b])} of B ${copy.what}. Time on this step: ${secs(A.avgNodeMs[copy.node])} (A) vs ${secs(B.avgNodeMs[copy.node])} (B).`,
+      evidence: `${pct(A.badgeRate[b])} of A players vs ${pct(B.badgeRate[b])} of B ${copy.what}. Time on this step: ${secs(A.avgNodeMs[copy.node])} (A) vs ${secs(B.avgNodeMs[copy.node])} (B).${said}`,
       badge: b,
       severity: worst,
     });
@@ -205,6 +230,7 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
     variants: { A, B },
     frictionReductionPct,
     saidVsDid,
+    ratings,
     detection,
     recommendations: top3,
     moreRecommendations: recommendations.slice(3),
