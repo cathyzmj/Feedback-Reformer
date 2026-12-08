@@ -198,18 +198,18 @@ export default function PixelReplay({ runId, live }: { runId: string; live: bool
         {!run && <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">Loading run…</p>}
       </div>
 
-      <div className="min-h-12 rounded-lg border border-night-700 bg-night-800 px-3 py-2 font-mono text-xs">
+      <p className="min-h-5 text-sm" aria-live="polite">
         {active ? (
           <span className={FRICTION.includes(active.type) ? "text-ember" : "text-clean"}>
-            {active.type} · {active.node} · {active.detail}
+            <span className="font-mono">{active.type}</span> · {active.detail}
           </span>
         ) : (
-          <span className="text-slate-500">Tracking… badges appear here as they&apos;re detected</span>
+          <span className="text-slate-500">The dashed box follows the player. Issues are tagged as they happen.</span>
         )}
-      </div>
+      </p>
 
       {!live && (
-        <div className="flex items-center gap-3 text-xs text-slate-300">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
           <button onClick={() => setPlaying((p) => !p)} className="rounded-md border border-night-600 px-2.5 py-1 hover:border-gold/60">
             {playing ? "Pause" : "Play"}
           </button>
@@ -222,7 +222,7 @@ export default function PixelReplay({ runId, live }: { runId: string; live: bool
               {s}×
             </button>
           ))}
-          <div className="relative flex-1">
+          <div className="relative min-w-40 flex-1">
             <input
               type="range"
               min={0}
