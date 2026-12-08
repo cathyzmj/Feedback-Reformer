@@ -22,6 +22,9 @@ export interface Store {
   listRuns(): Promise<RunSummary[]>; // without samples, newest first
   upsertRuns(rs: PlayRun[]): Promise<void>;
   clearRuns(source: RunSource | "all"): Promise<number>;
+  // Small shared JSON values (e.g. the AI-written fixes), so every server instance sees the same one
+  getShared(id: number): Promise<unknown>;
+  setShared(id: number, data: unknown): Promise<void>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -85,6 +88,15 @@ function supabaseStore(client: SupabaseClient): Store {
       if (source === "all") await client.from("analysis_cache").delete().eq("id", 1);
       return count ?? 0;
     },
+    async getShared(id) {
+      const { data, error } = await client.from("analysis_cache").select("data").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return data?.data ?? null;
+    },
+    async setShared(id, data) {
+      const { error } = await client.from("analysis_cache").upsert({ id, data });
+      if (error) throw error;
+    },
     async getRun(id) {
       const { data, error } = await client.from("playtest_runs").select("summary, samples").eq("id", id).maybeSingle();
       if (error) throw error;
@@ -128,6 +140,7 @@ interface LocalDb {
   counter: number;
   analysis: Analysis | null;
   runs?: Record<string, PlayRun>;
+  shared?: Record<string, unknown>;
 }
 
 function localStore(): Store {
@@ -191,6 +204,13 @@ function localStore(): Store {
         }
         if (source === "all") db.analysis = null;
         return n;
+      }),
+    async getShared(id) {
+      return (await read()).shared?.[id] ?? null;
+    },
+    setShared: (id, data) =>
+      tx((db) => {
+        db.shared = { ...db.shared, [id]: data };
       }),
     async getRun(id) {
       return (await read()).runs?.[id] ?? null;

@@ -6,10 +6,12 @@
 // - The model only sees aggregated numbers (no player data).
 // - Every number in the model's text must appear in the facts we sent; otherwise
 //   the AI version is thrown away and the rule-based fixes are shown.
-// - Results are cached per data fingerprint and regenerated at most once a minute,
-//   so the monitor's 2-second polling never turns into 2-second API calls.
+// - Results are saved in the store (Supabase analysis_cache, one row per source) per data
+//   fingerprint, so every server instance on Vercel shows the same version, and they're
+//   regenerated at most once a minute, so 2-second polling never means 2-second API calls.
 
 import { z } from "zod";
+import type { Store } from "../store";
 import type { BadgeType, FixesSource, PlaytestStats, Recommendation } from "./types";
 
 // OpenRouter models. Any model that supports JSON output works. The backup is tried when the
@@ -18,6 +20,8 @@ const aiModel = () => process.env.OPENROUTER_MODEL || "deepseek/deepseek-v4.1-fl
 const backupModel = () => process.env.OPENROUTER_BACKUP_MODEL || "qwen/qwen4-max";
 const models = () => [...new Set([aiModel(), backupModel()].filter(Boolean))];
 const MIN_GAP_MS = 60_000;
+const STALE_ATTEMPT_MS = 90_000; // an instance that started writing but never finished
+const SLOT = { all: 101, sim: 102, real: 103 } as const; // analysis_cache ids (1 is the old survey)
 const OFF_AFTER_AUTH_ERROR_MS = 10 * 60_000;
 
 const FixSchema = z.object({
@@ -45,8 +49,17 @@ If fewer than 3 problems are well supported, the third fix may be about trusting
 Reply with JSON only, in this shape:
 {"fixes":[{"badge":"CAMERA_PAN_LOOP|LOW_AFFORDANCE|GEOMETRY_SNAG|CAUSAL_DISCONNECT|NONE","title":"...","action":"...","evidence":"..."}]}`;
 
-type CacheEntry = { key: string; at: number; fixes: Recommendation[] | null; model?: string; error?: string };
-let cache: CacheEntry | null = null;
+/** What's saved in the store, shared by every server instance. */
+type Shared = {
+  fixes: Recommendation[] | null; // latest good AI version
+  fixesKey: string | null; // the data fingerprint those fixes were written for
+  model: string | null;
+  attemptKey: string | null; // fingerprint of the latest attempt (running, done or failed)
+  attemptAt: number;
+  error: string | null; // why the latest attempt failed
+};
+const EMPTY: Shared = { fixes: null, fixesKey: null, model: null, attemptKey: null, attemptAt: 0, error: null };
+
 let inflight: Promise<void> | null = null;
 let offUntil = 0;
 let offReason = "";
@@ -144,13 +157,14 @@ function post(model: string, facts: string, apiKey: string, reasoningOff: boolea
   });
 }
 
-/** Try the main model, then the backup. */
-async function generate(s: PlaytestStats, key: string, apiKey: string) {
+/** Try the main model, then the backup, and save the result for every instance. */
+async function generate(s: PlaytestStats, key: string, apiKey: string, store: Store, slot: number, base: Shared) {
   const facts = factsFor(s);
   const errors: string[] = [];
   for (const model of models()) {
     try {
-      cache = { key, at: Date.now(), fixes: await ask(model, facts, apiKey), model };
+      const fixes = await ask(model, facts, apiKey);
+      await store.setShared(slot, { ...base, fixes, fixesKey: key, model, error: null } satisfies Shared);
       return;
     } catch (err) {
       if (err instanceof AuthError) {
@@ -163,14 +177,17 @@ async function generate(s: PlaytestStats, key: string, apiKey: string) {
       errors.push(`${model.split("/").pop()}: ${reason}`);
     }
   }
-  cache = { key, at: Date.now(), fixes: null, error: errors.join("; ") };
+  await store.setShared(slot, { ...base, error: errors.join("; ") } satisfies Shared).catch(() => undefined);
 }
 
 /**
- * Returns the AI fixes when ready, otherwise the rule-based ones, and kicks off
- * a background rewrite when the data has changed. Never blocks the stats poll.
+ * Returns the AI fixes when ready, otherwise the rule-based ones, and starts a background
+ * rewrite when the data has changed. Never waits for the model.
  */
-export function aiFixes(s: PlaytestStats): { fixes: Recommendation[]; by: FixesSource; pending?: Promise<void> } {
+export async function aiFixes(
+  s: PlaytestStats,
+  store: Store,
+): Promise<{ fixes: Recommendation[]; by: FixesSource; pending?: Promise<void> }> {
   const rules = { fixes: s.recommendations, by: { source: "rules", model: null, status: "off", note: "" } as FixesSource };
   if (process.env.FEEBACKER_AI === "off") return { ...rules, by: { ...rules.by, note: "AI turned off (FEEBACKER_AI=off)" } };
   if (s.totals.runs < 10 || s.recommendations.length === 0) return { ...rules, by: { ...rules.by, note: "Not enough runs for AI yet" } };
@@ -179,14 +196,34 @@ export function aiFixes(s: PlaytestStats): { fixes: Recommendation[]; by: FixesS
   if (Date.now() < offUntil) return { ...rules, by: { ...rules.by, note: `AI off: ${offReason}` } };
 
   const key = fingerprint(s);
-  const fresh = cache?.key === key;
-  if (!fresh && !inflight && (!cache || Date.now() - cache.at > MIN_GAP_MS || !cache.fixes)) {
-    inflight = generate(s, key, apiKey).finally(() => (inflight = null));
+  const slot = SLOT[s.source];
+  let sh: Shared;
+  try {
+    sh = { ...EMPTY, ...((await store.getShared(slot)) as Partial<Shared> | null) };
+  } catch {
+    return { ...rules, by: { ...rules.by, status: "error", note: "AI unavailable: couldn't read the shared cache" } };
   }
-  const pending = inflight ?? undefined; // the route keeps the function alive for it (serverless)
-  if (cache?.fixes) {
-    return { fixes: cache.fixes, by: { source: "ai", model: cache.model ?? aiModel(), status: fresh ? "ready" : "updating", note: "" }, pending };
+
+  const now = Date.now();
+  const fresh = sh.fixesKey === key;
+  const running = sh.attemptKey === key && !fresh && !sh.error && now - sh.attemptAt < STALE_ATTEMPT_MS;
+  const triedThis = sh.attemptKey === key && (fresh || !!sh.error || running);
+  let pending: Promise<void> | undefined;
+  if (!fresh && !triedThis && !inflight && (!sh.fixes || now - sh.attemptAt > MIN_GAP_MS)) {
+    // Claim the attempt first so other instances don't write their own version meanwhile.
+    const base: Shared = { ...sh, attemptKey: key, attemptAt: now, error: null };
+    try {
+      await store.setShared(slot, base);
+      inflight = generate(s, key, apiKey, store, slot, base).finally(() => (inflight = null));
+      pending = inflight; // the route keeps the function alive for it (serverless)
+    } catch {
+      /* couldn't claim; another poll will try */
+    }
   }
-  if (inflight) return { ...rules, by: { source: "rules", model: aiModel(), status: "writing", note: "AI is writing the fixes" }, pending };
-  return { ...rules, by: { ...rules.by, status: "error", note: `AI unavailable: ${cache?.error ?? "unknown"}` } };
+
+  if (sh.fixes) {
+    return { fixes: sh.fixes, by: { source: "ai", model: sh.model ?? aiModel(), status: fresh ? "ready" : "updating", note: "" }, pending };
+  }
+  if (pending || running) return { ...rules, by: { source: "rules", model: aiModel(), status: "writing", note: "AI is writing the fixes" }, pending };
+  return { ...rules, by: { ...rules.by, status: "error", note: `AI unavailable: ${sh.error ?? "not started yet"}` } };
 }
