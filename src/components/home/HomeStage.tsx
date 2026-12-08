@@ -148,7 +148,7 @@ export default function HomeStage() {
     <main className="flex h-dvh min-h-[560px] flex-col gap-3 overflow-hidden bg-page px-4 pb-3 pt-3 sm:px-6">
       <header className="flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
-          <h1 className="font-display text-2xl font-bold text-gold-ink">Breadcrumb</h1>
+          <h1 className="font-wordmark text-[28px] uppercase leading-none tracking-[-0.01em] text-gold-ink">Breadcrumb</h1>
           <span className="hidden text-sm text-slate-600 sm:inline">Player side · Skyward Courtyard playtest</span>
         </div>
         <Link href="/monitor" className="rounded-full border border-line bg-surface px-4 py-1.5 text-sm font-semibold text-slate-800 hover:border-gold">

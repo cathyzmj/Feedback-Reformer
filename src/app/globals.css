@@ -20,6 +20,7 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-cinzel);
+  --font-wordmark: var(--font-archivo-black);
 }
 
 html,
