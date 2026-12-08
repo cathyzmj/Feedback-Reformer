@@ -10,7 +10,7 @@ const Body = z.object({
   live: z.boolean(),
   samples: z.array(SampleSchema).max(20000),
   events: z
-    .array(z.object({ t: z.number(), type: z.enum(["start", "crate_found", "push_start", "plate_on", "island_reached", "star", "fall", "interact_miss", "quit"]), x: z.number(), z: z.number() }))
+    .array(z.object({ t: z.number(), type: z.enum(["start", "crate_found", "push_start", "plate_on", "island_reached", "star", "fall", "interact_miss", "quit", "timeout"]), x: z.number(), z: z.number() }))
     .max(2000),
   answers: z
     .object({ ease: z.number().int().min(1).max(5), hardest: z.enum(["crate", "push", "cross", "star", "nothing"]), replay: z.number().int().min(1).max(5), answerMs: z.number().min(0) })

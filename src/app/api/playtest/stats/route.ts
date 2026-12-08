@@ -13,5 +13,9 @@ export async function GET(req: Request) {
   const { fixes, by, pending } = await aiFixes(stats, store);
   // On Vercel the function would freeze once the response is sent; after() keeps it alive for the AI call.
   if (pending) after(() => pending);
-  return Response.json({ ...stats, recommendations: fixes, fixesBy: by });
+  // Everything the shown top 3 doesn't already cover goes in the list below it
+  const moreRecommendations = [...stats.recommendations, ...(stats.moreRecommendations ?? [])].filter(
+    (r) => !fixes.some((f) => f.title === r.title || (r.badge && f.badge === r.badge)),
+  );
+  return Response.json({ ...stats, recommendations: fixes, moreRecommendations, fixesBy: by });
 }

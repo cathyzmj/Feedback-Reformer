@@ -1,35 +1,74 @@
 "use client";
 
-// Studio monitor. Reads /api/playtest/stats every 2 s. Laid out in demo order:
-// watch the run (with detection tags) → what the data says → top 3 fixes → recommendation.
+// Studio monitor: four screens with a bottom bar, in demo order.
+// 1 Live wall → 2 What the data says → 3 Fixes → 4 Recommendation.
+// The screen is in the URL hash, so the browser's back button works; ← → also switch.
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
-import { FRICTION } from "@/lib/playtest/detect";
-import { EASE_LABELS, HARDEST_LABELS } from "@/lib/playtest/questions";
-import type { FixesSource, PlaytestStats, RunSummary } from "@/lib/playtest/types";
-import PixelReplay from "./PixelReplay";
+import { LAST_REAL_RUN_KEY } from "@/lib/playtest/roster";
+import type { PlaytestStats, RunSummary } from "@/lib/playtest/types";
+import DataView from "./DataView";
+import FixesView from "./FixesView";
+import { fetcher, pct, secs } from "./labels";
+import ReplayDialog from "./ReplayDialog";
+import Wall from "./Wall";
 
 type Source = "all" | "sim" | "real";
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
-const secs = (ms: number | null | undefined) => (ms == null ? "–" : `${(ms / 1000).toFixed(1)}s`);
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const NODE_LABELS = { discovery: "Find crate", affordance: "Start pushing", mechanics: "Plate → cross", progression: "Reach star" } as const;
-const frictionCount = (r: RunSummary) => r.analysis?.badges.filter((b) => FRICTION.includes(b.type)).length ?? 0;
+const TABS = [
+  ["wall", "Live wall"],
+  ["data", "What the data says"],
+  ["fixes", "Fixes"],
+  ["verdict", "Recommendation"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+const onHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const readTab = (): Tab => TABS.find(([id]) => location.hash === `#${id}`)?.[0] ?? "wall";
+const noSubscribe = () => () => undefined;
+const readMyRun = () => {
+  try {
+    return localStorage.getItem(LAST_REAL_RUN_KEY);
+  } catch {
+    return null;
+  }
+};
 
 export default function Monitor() {
   const [source, setSource] = useState<Source>("all");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ id: string; startAt: number } | null>(null);
   const [adminKey, setAdminKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const tab = useSyncExternalStore(onHash, readTab, (): Tab => "wall");
+  const myId = useSyncExternalStore(noSubscribe, readMyRun, () => null);
   const { data: stats, mutate } = useSWR<PlaytestStats>(`/api/playtest/stats?source=${source}`, fetcher, { refreshInterval: 2000 });
+  // Every run without its movement trace: enough for the wall, the counters and picking clips
+  const { data: allRuns, mutate: mutateRuns } = useSWR<RunSummary[]>("/api/playtest/runs", fetcher, { refreshInterval: 5000 });
+  const runs = (Array.isArray(allRuns) ? allRuns : []).filter((r) => source === "all" || r.source === source);
+  const liveId = stats?.liveRunId ?? null;
+  const openRun = (id: string, startAt = 0) => setOpen({ id, startAt });
 
   useEffect(() => {
     const k = new URLSearchParams(location.search).get("key");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (k) setAdminKey(k);
+    const arrows = (e: KeyboardEvent) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || (e.target as HTMLElement).closest("input, dialog")) return;
+      const i = TABS.findIndex(([id]) => id === readTab());
+      const next = TABS[i + (e.key === "ArrowRight" ? 1 : -1)];
+      if (next) location.hash = next[0];
+    };
+    const closeReplay = () => setOpen(null); // browser back leaves the recording too
+    window.addEventListener("keydown", arrows);
+    window.addEventListener("hashchange", closeReplay);
+    return () => {
+      window.removeEventListener("keydown", arrows);
+      window.removeEventListener("hashchange", closeReplay);
+    };
   }, []);
 
   async function admin(body: object, confirmText?: string) {
@@ -42,319 +81,128 @@ export default function Monitor() {
         body: JSON.stringify(body),
       });
       if (res.status === 401) window.alert("Admin key needed: open /monitor?key=YOUR_KEY");
-      await mutate();
+      await Promise.all([mutate(), mutateRuns()]);
     } finally {
       setBusy(false);
     }
   }
 
-  // Follow a live player automatically unless someone picked a run
-  const selectedId = picked ?? stats?.liveRunId ?? stats?.runs.find((r) => !r.live)?.id ?? null;
-  const selected = stats?.runs.find((r) => r.id === selectedId) ?? null;
-  const isLive = !!selected?.live && selected.id === stats?.liveRunId;
-
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-14 px-4 py-8 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-gold-ink">Feedbacker</h1>
-          <p className="text-sm text-slate-600">Skyward Courtyard · A has no hints, B adds hints and a ramp</p>
+    <main className="flex h-dvh flex-col bg-page">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-display text-xl font-bold text-gold-ink">Feedbacker</h1>
+          <p className="hidden text-sm text-slate-600 md:block">Studio monitor · Skyward Courtyard</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Which runs to include">
             {(["all", "sim", "real"] as Source[]).map((s) => (
-              <button
-                key={s}
-                onClick={() => setSource(s)}
-                aria-pressed={source === s}
-                className={`rounded-full px-3 py-1 ${source === s ? "bg-line text-gold-ink" : "text-slate-600 hover:text-slate-900"}`}
-              >
+              <button key={s} onClick={() => setSource(s)} aria-pressed={source === s} className={`rounded-full px-3 py-0.5 ${source === s ? "bg-line text-gold-ink" : "text-slate-600 hover:text-slate-900"}`}>
                 {s === "all" ? "All" : s === "sim" ? "Simulated" : "Real"}
               </button>
             ))}
           </div>
           <details className="relative">
-            <summary className="cursor-pointer list-none rounded-full px-3 py-1 text-slate-600 hover:text-slate-900">Data</summary>
-            <div className="absolute right-0 z-10 mt-2 w-52 space-y-1 rounded-xl border border-line bg-surface p-2 shadow-[0_8px_24px_rgba(15,23,42,0.12)]">
+            <summary className="cursor-pointer list-none rounded-full px-3 py-0.5 text-slate-600 hover:text-slate-900">Data</summary>
+            <div className="absolute right-0 z-10 mt-2 w-56 space-y-1 rounded-xl border border-line bg-surface p-2 shadow-[0_8px_24px_rgba(15,23,42,0.12)]">
               <button disabled={busy} onClick={() => admin({ action: "simulate", n: 200 })} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-muted disabled:opacity-50">
                 Seed 200 simulated players
               </button>
-              <button
-                disabled={busy}
-                onClick={() => admin({ action: "reset", source: "real" }, "Delete all real player runs?")}
-                className="block w-full rounded-lg px-3 py-2 text-left text-bad hover:bg-muted disabled:opacity-50"
-              >
+              <button disabled={busy} onClick={() => admin({ action: "reset", source: "real" }, "Delete all real player runs?")} className="block w-full rounded-lg px-3 py-2 text-left text-bad hover:bg-muted disabled:opacity-50">
                 Delete real runs
               </button>
               {stats && <p className="px-3 pt-1 text-xs text-slate-500">Stored in {stats.store === "local" ? "a local file" : "Supabase"}</p>}
             </div>
           </details>
-          <Link href="/playtest" className="rounded-full bg-gold px-4 py-1.5 font-semibold text-ink hover:bg-gold-soft">
-            Play the level
+          <Link href="/" className="rounded-full border border-line bg-surface px-4 py-1 font-semibold hover:border-gold">
+            ← Player side
           </Link>
         </div>
       </header>
 
-      {!stats ? (
-        <p className="py-20 text-center text-slate-600">Loading…</p>
-      ) : stats.totals.runs === 0 && !stats.liveRunId ? (
-        <div className="rounded-2xl border border-dashed border-line py-20 text-center">
-          <p className="text-lg text-slate-800">No runs yet</p>
-          <p className="mt-1 text-sm text-slate-600">Play the level, or open Data to add 200 simulated players.</p>
-        </div>
-      ) : (
-        <>
-          <Section title="Watch the run">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <div className="min-w-0 space-y-4">
-                {selectedId ? <PixelReplay key={selectedId} runId={selectedId} live={isLive} /> : null}
-                {selected && <SaidDid run={selected} />}
-              </div>
-              <RunList runs={stats.runs} selectedId={selectedId} liveId={stats.liveRunId} onPick={setPicked} following={picked === null} />
-            </div>
-          </Section>
+      <div className={`min-h-0 flex-1 px-4 pb-3 sm:px-6 ${tab === "wall" ? "" : "overflow-y-auto"}`}>
+        {!stats || !allRuns ? (
+          <p className="py-20 text-center text-slate-600">Loading players…</p>
+        ) : runs.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-line py-20 text-center">
+            <p className="text-lg text-slate-800">No {source === "real" ? "real " : ""}runs yet</p>
+            <p className="mt-1 text-sm text-slate-600">Play the level from the player side, or switch to Simulated.</p>
+          </div>
+        ) : tab === "wall" ? (
+          <Wall key={source} runs={runs} liveId={liveId} myId={myId} onOpen={openRun} />
+        ) : (
+          <div className="mx-auto max-w-6xl py-4">
+            {tab === "data" && <DataView stats={stats} onOpen={openRun} />}
+            {tab === "fixes" && <FixesView stats={stats} runs={runs} onOpen={openRun} />}
+            {tab === "verdict" && <Verdict stats={stats} />}
+          </div>
+        )}
+      </div>
 
-          <Section title="What the data says">
-            <ABLine stats={stats} />
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="min-w-0">
-                <p className="mb-3 text-sm text-slate-700">Seconds spent on each step</p>
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart
-                    data={(Object.keys(NODE_LABELS) as (keyof typeof NODE_LABELS)[]).map((k) => ({
-                      step: NODE_LABELS[k],
-                      A: +((stats.variants.A.avgNodeMs[k] ?? 0) / 1000).toFixed(1),
-                      B: +((stats.variants.B.avgNodeMs[k] ?? 0) / 1000).toFixed(1),
-                    }))}
-                  >
-                    <CartesianGrid stroke="#e5e1d8" vertical={false} />
-                    <XAxis dataKey="step" stroke="#64748b" fontSize={12} tickLine={false} />
-                    <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} width={28} />
-                    <Tooltip cursor={{ fill: "#efece5" }} contentStyle={{ background: "#ffffff", border: "1px solid #d6d1c4" }} />
-                    <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="A" name="A · no hints" fill="#ea580c" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="B" name="B · hints" fill="#0d9488" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <SaidVsDid stats={stats} onPick={setPicked} />
-            </div>
-          </Section>
+      <nav className="grid shrink-0 grid-cols-4 border-t border-line bg-surface" aria-label="Monitor screens">
+        {TABS.map(([id, label], i) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            aria-current={tab === id ? "page" : undefined}
+            className={`border-t-4 px-2 py-2.5 text-center text-xs font-semibold sm:text-sm ${tab === id ? "border-gold bg-gold-soft/40 text-ink" : "border-transparent text-slate-500 hover:text-slate-900"}`}
+          >
+            <span className="mr-1.5 tabular-nums">{i + 1}</span>
+            {label}
+          </a>
+        ))}
+      </nav>
 
-          <Section title="Top 3 fixes">
-            {stats.recommendations.length === 0 ? (
-              <p className="text-sm text-slate-600">No problem affects more than 10% of players yet.</p>
-            ) : (
-              <ol className="divide-y divide-line border-y border-line">
-                {stats.recommendations.map((r, i) => (
-                  <li key={i} className="grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)]">
-                    <span className="font-display text-2xl font-bold text-gold-ink">{i + 1}</span>
-                    <div>
-                      <p className="font-semibold text-slate-900">{r.title}</p>
-                      <p className="mt-1 text-sm text-slate-700">{r.action}</p>
-                    </div>
-                    <p className="text-sm text-slate-600 sm:pt-0.5">{r.evidence}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {stats.recommendations.length > 0 && stats.fixesBy && <FixesBy by={stats.fixesBy} />}
-          </Section>
-
-          <Section title="Recommendation">
-            <div
-              className={`rounded-2xl border p-6 ${
-                stats.verdict.label === "Ship B" ? "border-clean/50 bg-clean/10" : stats.verdict.label === "Rework" ? "border-bad/50 bg-bad/10" : "border-warn/50 bg-warn/10"
-              }`}
-            >
-              <p className="font-display text-3xl font-bold text-slate-900">{stats.verdict.label}</p>
-              <p className="mt-1 text-slate-800">{stats.verdict.reason}</p>
-              <p className="mt-5 text-sm font-semibold text-slate-800">Next steps</p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
-                {stats.verdict.nextSteps.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
-              </ol>
-            </div>
-          </Section>
-        </>
+      {open && (
+        <ReplayDialog
+          key={`${open.id}-${open.startAt}`}
+          id={open.id}
+          startAt={open.startAt}
+          live={open.id === liveId}
+          run={runs.find((r) => r.id === open.id) ?? null}
+          onClose={() => setOpen(null)}
+        />
       )}
     </main>
   );
 }
 
-/** One quiet line saying who wrote the fixes: the AI model, or the rules (and why). */
-function FixesBy({ by }: { by: FixesSource }) {
-  const model = by.model?.split("/").pop() ?? "AI";
-  const text =
-    by.source === "ai"
-      ? `Written by AI (${model}) from the numbers above${by.status === "updating" ? " · updating with new runs…" : ""}. Every figure is checked against the data.`
-      : by.status === "writing"
-        ? `Written from rules for now · AI (${model}) is writing a new version…`
-        : `Written from rules${by.note ? ` · ${by.note}` : ""}.`;
-  return <p className="mt-3 text-xs text-slate-500">{text}</p>;
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-4 font-display text-xl font-bold text-gold-ink">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-/** The A vs B headline numbers in one line, instead of a row of metric cards. */
-function ABLine({ stats }: { stats: PlaytestStats }) {
+/** Screen 4: ship, tweak or rework, and what to do next. */
+function Verdict({ stats }: { stats: PlaytestStats }) {
   const { A, B } = stats.variants;
-  const rows: [string, string, string][] = [
-    ["Clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
-    ["Finished", pct(A.completionRate), pct(B.completionRate)],
-    ["Wasted movement", pct(A.avgRedundancy), pct(B.avgRedundancy)],
-  ];
+  const v = stats.verdict;
+  const tone = v.label === "Ship B" ? "border-clean/50 bg-clean/10" : v.label === "Rework" ? "border-bad/50 bg-bad/10" : "border-warn/50 bg-warn/10";
   return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-3">
-      {rows.map(([label, a, b]) => (
-        <div key={label}>
-          <dt className="text-sm text-slate-600">{label}</dt>
-          <dd className="text-2xl font-bold tabular-nums">
-            <span className="text-ember">{a}</span>
-            <span className="mx-2 text-base font-normal text-slate-500">→</span>
-            <span className="text-clean">{b}</span>
-          </dd>
-        </div>
-      ))}
-      <p className="self-end pb-1 text-sm text-slate-600">
-        A → B, across {stats.totals.runs} finished runs
-      </p>
-    </dl>
-  );
-}
-
-function RunList({
-  runs,
-  selectedId,
-  liveId,
-  onPick,
-  following,
-}: {
-  runs: RunSummary[];
-  selectedId: string | null;
-  liveId: string | null;
-  onPick: (id: string | null) => void;
-  following: boolean;
-}) {
-  return (
-    <div className="flex max-h-[560px] flex-col rounded-xl border border-line">
-      <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <p className="text-sm font-semibold text-slate-800">Runs</p>
-        <button onClick={() => onPick(null)} className={`flex items-center gap-1.5 text-xs ${following ? "text-clean" : "text-slate-600 hover:text-slate-800"}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${following ? "bg-clean" : "bg-slate-500"}`} />
-          {following ? "Following live" : "Follow live"}
-        </button>
-      </div>
-      <ul className="flex-1 overflow-y-auto">
-        {runs.map((r) => {
-          const n = frictionCount(r);
-          const flagged = r.analysis && r.answers && !r.analysis.clean;
-          return (
-            <li key={r.id}>
-              <button
-                onClick={() => onPick(r.id)}
-                aria-current={r.id === selectedId}
-                className={`grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted ${r.id === selectedId ? "bg-muted" : ""}`}
-              >
-                <span className={`rounded text-center font-bold ${r.variant === "A" ? "bg-ember/20 text-ember" : "bg-clean/20 text-clean"}`}>{r.variant}</span>
-                <span className="truncate text-slate-700">
-                  {r.id === liveId ? <b className="text-bad">Live · </b> : null}
-                  {r.source === "sim" ? "Simulated" : "Real player"}
-                  {flagged ? <span className="ml-2 text-bad">flagged</span> : null}
-                </span>
-                <span className={`tabular-nums ${n ? "text-ember" : "text-slate-500"}`}>{n ? `${n} issue${n > 1 ? "s" : ""}` : "smooth"}</span>
-                <span className="w-12 text-right tabular-nums text-slate-600">{secs(r.analysis?.durationMs)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function SaidDid({ run }: { run: RunSummary }) {
-  const a = run.analysis;
-  if (!a) return null;
-  const n = frictionCount(run);
-  return (
-    <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-      <div>
-        <p className="text-slate-600">Said</p>
-        {run.answers ? (
-          <p className="mt-0.5 text-slate-900">
-            &ldquo;{EASE_LABELS[run.answers.ease - 1]}&rdquo;, hardest part: {HARDEST_LABELS[run.answers.hardest].toLowerCase()}
-          </p>
-        ) : (
-          <p className="mt-0.5 text-slate-500">{run.live ? "Still playing" : "No answers"}</p>
-        )}
-      </div>
-      <div>
-        <p className="text-slate-600">Did</p>
-        <p className="mt-0.5 text-slate-900">
-          {a.completed ? `Cleared in ${secs(a.durationMs)}` : "Didn't finish"}, {n} issue{n === 1 ? "" : "s"}
-          {a.falls ? `, ${a.falls} fall${a.falls === 1 ? "" : "s"}` : ""}
-        </p>
-      </div>
-      {a.flags.length > 0 && (
-        <p className="rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-bad sm:col-span-2">
-          Flagged: {a.flags.join("; ")}. Left out of the clean ratings.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function SaidVsDid({ stats, onPick }: { stats: PlaytestStats; onPick: (id: string) => void }) {
-  const s = stats.saidVsDid;
-  const d = stats.detection;
-  const flagged = stats.runs.filter((r) => r.analysis && r.answers && !r.analysis.clean).slice(0, 3);
-  const f = (x: number | null) => (x == null ? "–" : x.toFixed(1));
-  return (
-    <div className="min-w-0">
-      <p className="mb-3 text-sm text-slate-700">&ldquo;How easy was it to work out what to do?&rdquo; (out of 5)</p>
-      <dl className="grid grid-cols-3 gap-4">
-        <div>
-          <dd className="text-3xl font-bold tabular-nums text-slate-700">{f(s.rawEase)}</dd>
-          <dt className="text-sm text-slate-600">All answers</dt>
-        </div>
-        <div>
-          <dd className="text-3xl font-bold tabular-nums text-clean">{f(s.cleanEase)}</dd>
-          <dt className="text-sm text-slate-600">Clean answers</dt>
-        </div>
-        <div>
-          <dd className="text-3xl font-bold tabular-nums text-gold-ink">{f(s.didEase)}</dd>
-          <dt className="text-sm text-slate-600">Behaviour</dt>
-        </div>
-      </dl>
-      <p className="mt-4 text-sm text-slate-700">
-        {s.inconsistent} players said it was easy but struggled; {s.careless} rushed the questions.
-        {d && d.tp + d.fn > 0 && (
-          <>
-            {" "}On simulated players with known answers, the flags catch {pct(d.tp / (d.tp + d.fn))} of unreliable answers and wrongly flag{" "}
-            {pct(d.fp / Math.max(1, d.fp + d.tn))} of honest ones.
-          </>
-        )}
-      </p>
-      {flagged.length > 0 && (
-        <ul className="mt-3 space-y-1">
-          {flagged.map((r) => (
-            <li key={r.id}>
-              <button onClick={() => onPick(r.id)} className="w-full truncate rounded px-2 py-1 text-left text-xs text-slate-600 hover:bg-muted hover:text-slate-800">
-                Replay: {r.variant}, {r.analysis!.flags.join("; ")}
-              </button>
-            </li>
+    <div className="space-y-6">
+      <div className={`rounded-2xl border p-8 ${tone}`}>
+        <p className="text-sm text-slate-600">Final recommendation</p>
+        <p className="font-display text-5xl font-bold">{v.label}</p>
+        <p className="mt-2 text-lg text-slate-800">{v.reason}</p>
+        <dl className="mt-6 flex flex-wrap gap-x-12 gap-y-3">
+          {[
+            ["Clear time", secs(A.avgDurationMs), secs(B.avgDurationMs)],
+            ["Finished", pct(A.completionRate), pct(B.completionRate)],
+            ["Players tested", String(A.runs), String(B.runs)],
+          ].map(([label, a, b]) => (
+            <div key={label}>
+              <dt className="text-sm text-slate-600">{label}</dt>
+              <dd className="text-2xl font-bold tabular-nums">
+                <span className="text-ember">{a}</span>
+                <span className="mx-2 text-base font-normal text-slate-500">{label === "Players tested" ? "+" : "→"}</span>
+                <span className="text-clean">{b}</span>
+              </dd>
+            </div>
           ))}
-        </ul>
-      )}
+        </dl>
+      </div>
+      <div>
+        <h2 className="font-display text-xl font-bold">Next steps</h2>
+        <ol className="mt-2 list-decimal space-y-2 pl-5 text-slate-800">
+          {v.nextSteps.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }

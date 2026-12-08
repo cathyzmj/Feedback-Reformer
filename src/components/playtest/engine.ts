@@ -32,6 +32,8 @@ export interface GameOptions {
   variant: Variant;
   onEvent?: (e: GameEvent) => void;
   onFinish?: () => void; // star collected
+  /** Replay a recorded run instead of reading the keyboard (the simulated player on the home screen). */
+  replay?: { samples: Sample[]; events: GameEvent[] };
 }
 
 export interface GameHandle {
@@ -39,7 +41,10 @@ export interface GameHandle {
   samples(): Sample[];
   events(): GameEvent[];
   elapsedMs(): number;
-  quit(): void;
+  /** Stop recording. "timeout" = the demo clock ran out, which is not the player giving up. */
+  quit(reason?: "quit" | "timeout"): void;
+  /** On-screen controls (phones): hold or release a key, e.g. "w", " " or "q". */
+  press(key: string, down: boolean): void;
 }
 
 const SPEED = 3.5;
@@ -378,13 +383,52 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
   const pd = () => (dragging = true);
   const pu = () => (dragging = false);
   const pm = (e: PointerEvent) => {
-    if (dragging) st.yaw += e.movementX * 0.006;
+    // A page turned sideways on an upright phone: the player's left-right is the screen's up-down
+    const turned = window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches;
+    if (dragging) st.yaw += (turned ? e.movementY : e.movementX) * 0.006;
   };
-  window.addEventListener("keydown", kd);
-  window.addEventListener("keyup", ku);
-  canvas.addEventListener("pointerdown", pd);
-  window.addEventListener("pointerup", pu);
-  window.addEventListener("pointermove", pm);
+  const rp = opts.replay;
+  if (!rp) {
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    canvas.addEventListener("pointerdown", pd);
+    window.addEventListener("pointerup", pu);
+    window.addEventListener("pointermove", pm);
+  }
+
+  let rpNext = 0;
+  /** Replay: put the player and crate where the recording says they were at t. */
+  function replayTo(t: number) {
+    const sm = rp!.samples;
+    if (!sm.length) return;
+    let lo = 0;
+    let hi = sm.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (sm[mid][0] <= t) lo = mid;
+      else hi = mid - 1;
+    }
+    const a = sm[lo];
+    const b = sm[Math.min(lo + 1, sm.length - 1)];
+    const f = b[0] > a[0] ? Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))) : 0;
+    const jump = Math.hypot(b[1] - a[1], b[2] - a[2]) > 1.5;
+    const lerp = (k: number) => (jump ? a[k] : a[k] + (b[k] - a[k]) * f);
+    const nx = lerp(1);
+    const nz = lerp(2);
+    if (Math.hypot(nx - st.x, nz - st.z) > 0.005 && !jump) st.facing = Math.atan2(nx - st.x, nz - st.z);
+    Object.assign(st, { x: nx, z: nz, y: lerp(3), yaw: lerp(4), cx: lerp(6), cz: lerp(7) });
+    while (rpNext < rp!.events.length && rp!.events[rpNext].t <= t) {
+      const e = rp!.events[rpNext++];
+      if (e.type === "plate_on" && !st.locked) {
+        st.locked = true;
+        st.cx = PLATE.x;
+        st.cz = PLATE.z;
+        plateMat.color.set(COLORS.plateOn);
+      }
+      if (e.type !== "start") emit(e.type, e.type !== "fall" && e.type !== "interact_miss");
+      if (e.type === "star" || e.type === "quit" || e.type === "timeout") st.finished = true;
+    }
+  }
 
   const resize = () => {
     const w = canvas.clientWidth;
@@ -409,7 +453,9 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t;
 
-    if (!st.finished) {
+    if (rp) {
+      if (!st.finished) replayTo(now());
+    } else if (!st.finished) {
       if (keys.has("q")) st.yaw -= 1.8 * dt;
       if (keys.has("e")) st.yaw += 1.8 * dt;
       const fwd = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
@@ -504,11 +550,20 @@ export function createGame(canvas: HTMLCanvasElement, opts: GameOptions): GameHa
     samples: () => samples,
     events: () => events,
     elapsedMs: now,
-    quit() {
+    quit(reason = "quit") {
       if (!st.finished) {
-        emit("quit");
+        emit(reason);
         st.finished = true;
       }
+    },
+    press(key: string, down: boolean) {
+      if (rp) return;
+      if (down && key === " " && st.grounded) {
+        st.vy = JUMP_V;
+        st.grounded = false;
+      }
+      if (down) keys.add(key);
+      else keys.delete(key);
     },
   };
 }

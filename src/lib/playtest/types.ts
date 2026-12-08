@@ -21,7 +21,8 @@ export type EventType =
   | "star" // collected the star: level complete
   | "fall" // fell into the gap, respawned
   | "interact_miss" // pressed E (interact) with nothing to interact with
-  | "quit"; // gave up
+  | "quit" // gave up
+  | "timeout"; // the home screen's 15 s demo clock ran out (not a give-up)
 
 export interface GameEvent {
   t: number;
@@ -125,6 +126,7 @@ export interface Recommendation {
   evidence: string;
   badge: BadgeType | null;
   severity: number; // 0..1, share of players affected in the worse variant
+  focus?: "falls" | "quit" | "wander"; // which recording illustrates a fix that has no badge
 }
 
 /** Who wrote the top 3 fixes shown on the monitor. */
@@ -151,6 +153,7 @@ export interface PlaytestStats {
   };
   detection: { tp: number; fp: number; fn: number; tn: number } | null; // sim only
   recommendations: Recommendation[]; // top 3, most severe first
+  moreRecommendations?: Recommendation[]; // everything below the top 3 (rules only), most severe first
   fixesBy: FixesSource;
   verdict: { label: "Ship B" | "Tweak" | "Rework" | "Need more data"; reason: string; nextSteps: string[] };
   runs: RunSummary[]; // latest first, max 40

@@ -8,6 +8,12 @@ import { useEffect, useRef, useState } from "react";
 import { EASE_LABELS, HARDEST_LABELS, QUESTIONS, REPLAY_LABELS } from "@/lib/playtest/questions";
 import type { AssignRunResponse, HardestPart, RunAnalysis, SaveRunRequest, StatedAnswers } from "@/lib/playtest/types";
 import { createGame, type GameHandle } from "./engine";
+import TouchPad from "./TouchPad";
+
+// A phone held upright still gets a horizontal game: turn the page 90 degrees. Once the
+// phone itself rotates (or Android locks it), the media query stops matching and this switches off.
+const SIDEWAYS =
+  "portrait:pointer-coarse:fixed portrait:pointer-coarse:left-[100vw] portrait:pointer-coarse:top-0 portrait:pointer-coarse:h-[100vw] portrait:pointer-coarse:w-[100dvh] portrait:pointer-coarse:origin-top-left portrait:pointer-coarse:rotate-90";
 
 type Phase = "assigning" | "intro" | "playing" | "questions" | "sending" | "done";
 
@@ -59,6 +65,14 @@ export default function PlaytestGame() {
 
   function start() {
     if (!canvasRef.current || !run) return;
+    // Phones play sideways. Android can lock it (needs fullscreen); iPhones can't, so the rotate screen covers them.
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (o: "landscape") => Promise<void> };
+      document.documentElement
+        .requestFullscreen?.()
+        ?.then(() => orientation.lock?.("landscape"))
+        .catch(() => undefined);
+    }
     gameRef.current = createGame(canvasRef.current, { variant: run.variant, onFinish: endPlay });
     canvasRef.current.focus();
     let ticks = 0;
@@ -90,8 +104,9 @@ export default function PlaytestGame() {
   }
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-[#cfe2f3] text-slate-800">
-      <canvas ref={canvasRef} tabIndex={0} className="absolute inset-0 h-full w-full outline-none" />
+    <main className={`relative h-dvh w-full overflow-hidden bg-[#cfe2f3] text-slate-800 ${phase === "playing" ? `select-none ${SIDEWAYS}` : ""}`}>
+      {/* On touch screens the bottom 5rem is the control bar */}
+      <canvas ref={canvasRef} tabIndex={0} className="absolute inset-0 h-full w-full touch-none outline-none pointer-coarse:h-[calc(100%-5rem)]" />
 
       {phase === "playing" && (
         <>
@@ -105,18 +120,19 @@ export default function PlaytestGame() {
               Give up
             </button>
           </div>
-          <p className="pointer-events-none absolute bottom-4 left-4 rounded-lg bg-white/70 px-3 py-2 text-xs backdrop-blur">
+          <p className="pointer-events-none absolute bottom-4 left-4 hidden rounded-lg [@media(pointer:fine)]:block bg-white/70 px-3 py-2 text-xs backdrop-blur">
             WASD / arrows move · Space jump · Q E or drag to look · F interact
           </p>
-          <span className="pointer-events-none absolute bottom-4 right-4 rounded bg-white/60 px-2 py-0.5 font-mono text-[11px] text-slate-500">
+          <span className="pointer-events-none absolute bottom-4 right-4 pointer-coarse:bottom-24 rounded bg-white/60 px-2 py-0.5 font-mono text-[11px] text-slate-500">
             build {run?.variant}
           </span>
+          <TouchPad game={() => gameRef.current} />
         </>
       )}
 
       {phase !== "playing" && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#cfe2f3]/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-amber-200/70 bg-white/90 p-6 shadow-xl">
+        <div className="absolute inset-0 flex overflow-y-auto bg-[#cfe2f3]/60 p-4 backdrop-blur-sm">
+          <div className="m-auto w-full max-w-lg rounded-2xl border border-amber-200/70 bg-white/90 p-6 shadow-xl">
             {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
             {phase === "assigning" && <p className="text-center text-slate-500">Preparing your level…</p>}
@@ -126,7 +142,10 @@ export default function PlaytestGame() {
                 <p className="text-xs uppercase tracking-[0.3em] text-amber-700">Playtest · build {run.variant}</p>
                 <h1 className="font-display text-3xl font-bold">Skyward Courtyard</h1>
                 <p className="text-slate-600">Find a way to reach the star. There&apos;s no time limit. Play how you normally would.</p>
-                <ul className="mx-auto w-fit space-y-1 text-left text-sm text-slate-600">
+                <p className="hidden text-sm text-slate-600 [@media(pointer:coarse)]:block">
+                  The level plays sideways: turn your phone, then use the bar at the bottom to move.
+                </p>
+                <ul className="mx-auto w-fit space-y-1 text-left text-sm text-slate-600 [@media(pointer:coarse)]:hidden">
                   <li><b>WASD</b> or arrows to move</li>
                   <li><b>Space</b> to jump</li>
                   <li><b>Q / E</b> or drag the mouse to look around</li>
@@ -186,7 +205,7 @@ export default function PlaytestGame() {
   );
 }
 
-function Choice<T extends string | number>({
+export function Choice<T extends string | number>({
   prompt,
   options,
   value,

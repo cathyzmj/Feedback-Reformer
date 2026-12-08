@@ -19,6 +19,7 @@ export interface Store {
   clear(source: SourceFilter): Promise<number>;
   // Playtest runs (3D game)
   getRun(id: string): Promise<PlayRun | null>;
+  getRuns(ids: string[]): Promise<PlayRun[]>; // with samples, in the order asked
   listRuns(): Promise<RunSummary[]>; // without samples, newest first
   upsertRuns(rs: PlayRun[]): Promise<void>;
   clearRuns(source: RunSource | "all"): Promise<number>;
@@ -101,6 +102,13 @@ function supabaseStore(client: SupabaseClient): Store {
       const { data, error } = await client.from("playtest_runs").select("summary, samples").eq("id", id).maybeSingle();
       if (error) throw error;
       return data ? ({ ...(data.summary as RunSummary), samples: data.samples } as PlayRun) : null;
+    },
+    async getRuns(ids) {
+      if (!ids.length) return [];
+      const { data, error } = await client.from("playtest_runs").select("id, summary, samples").in("id", ids);
+      if (error) throw error;
+      const byId = new Map((data ?? []).map((d) => [d.id as string, { ...(d.summary as RunSummary), samples: d.samples } as PlayRun]));
+      return ids.map((id) => byId.get(id)).filter((r): r is PlayRun => !!r);
     },
     async listRuns() {
       const { data, error } = await client.from("playtest_runs").select("summary").order("updated_at", { ascending: false }).range(0, 1999);
@@ -214,6 +222,10 @@ function localStore(): Store {
       }),
     async getRun(id) {
       return (await read()).runs?.[id] ?? null;
+    },
+    async getRuns(ids) {
+      const runs = (await read()).runs ?? {};
+      return ids.map((id) => runs[id]).filter((r): r is PlayRun => !!r);
     },
     async listRuns() {
       return Object.values((await read()).runs ?? {})

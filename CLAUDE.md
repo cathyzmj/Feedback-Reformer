@@ -63,7 +63,7 @@ Set `FEEBACKER_AI=off` to force the rule-based fixes.
 - **`Sample`:** `[t, x, z, y, yaw, moveHeld, crateX, crateZ]`, recorded every 100 ms
   (200 ms for simulated runs).
 - **`GameEvent`:** `start`, `crate_found`, `push_start`, `plate_on`, `island_reached`, `star`,
-  `fall`, `interact_miss`, `quit`.
+  `fall`, `interact_miss`, `quit`, `timeout`.
 - **`PlayRun`:** a run, with its `analysis` (`RunAnalysis`: badges, time per step, path
   redundancy, didEase, flags).
 - **`PlaytestStats`:** what the monitor reads: A vs B metrics, said vs did, detection
@@ -95,32 +95,32 @@ monitor all read it.
 | Storage | `src/lib/store.ts` (Supabase table `playtest_runs`, or local `.data/db.json`) | Done |
 | 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft, playable: push, plate, bridge, snag step, star all work. Art polish welcome |
 | Game page + 3 questions | `src/app/playtest/page.tsx`, `src/components/playtest/PlaytestGame.tsx` | Done, tested end to end (`/playtest`, `?v=A`/`?v=B` forces a build, `?debug` exposes `window.__game`) |
-| Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/Monitor.tsx`, `PixelReplay.tsx` | Draft done and tested (`/monitor`, `?key=` for admin). Frontend team: polish, pitch-mode layout, mobile |
+| Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/` (see Screens) | Done: four screens (`/monitor`, `?key=` for admin). Frontend team: polish |
 | Pitch | slides, demo script, backup video | To do |
 
 The product is called **Feedbacker** (the repo folder is still `questline`; live at https://feedbacker-gules.vercel.app). The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
 still works but is no longer the main story. Reuse its styling (`globals.css` tokens:
 page, surface, muted, line, ink, gold, ember, clean, warn, bad; Cinzel display font).
 
-## Monitor spec (built as a draft; use this when polishing)
+## Screens
 
-- **Pixel map:** draw on a canvas at about 24 px per tile. Use `tileKind(x + 0.5, z + 0.5, variant, bridgeUp)`
-  for each tile. Colours: floor = light stone, void = sky, bridge/ramp/dais = stone with gold
-  edge, decor = darker stone, plate = teal ring. Crate from sample[6..7]. Use `image-rendering: pixelated`.
-- **Replay:** fetch `/api/playtest/run?id=`, animate through the samples, and draw the path as
-  dots and the player as a square. Draw a dashed box (about 3 × 3 tiles) around the player.
-  When `t` passes a badge's `t0`, flash the badge label on the box (`badge.type` and `badge.detail`).
-  The box is ember for friction badges and green for `FAST_PROGRESSION`.
-- **Live mode:** if `stats.liveRunId` is set, poll that run every second and follow the player.
-- **Panels:**
-  - A vs B cards: completion time, completion rate, friction reduction %.
-  - Time per step for A vs B (recharts bar).
-  - Badge rate for A vs B.
-  - Said vs did: raw ease vs clean ease vs behaviour ease, plus the flagged runs list
-    ("Said 5/5 · Did 3 badges, 2 falls → flagged").
-  - Top 3 recommendations.
-  - Verdict banner.
-- **Admin buttons:** Seed 200 simulated runs; Reset real runs.
+**Player side (`/`, `components/home/HomeStage.tsx`):** two games start together and stop after 15 s
+(`HOME_PLAY_MS` in `lib/playtest/roster.ts`): a real player on build B and one simulated build A
+player replayed in 3D, then the 3 questions. A time-up is the `timeout` event, not `quit`, so it
+isn't scored as giving up or counted against completion. QR bottom right opens `/playtest`
+(no time limit). On phones the game is always horizontal (turned in CSS if the phone is upright)
+with a control bar at the bottom, and `/` sends phones straight to `/playtest`.
+
+**Studio monitor (`/monitor`):** four screens with a bottom bar (`#wall`, `#data`, `#fixes`,
+`#verdict`; ← → also switch). All playback starts at 4× speed.
+1. `Wall.tsx`: 5 × 4 recordings on one clock (rows 1-2 = A, rows 3-4 = B), 10 per group per page
+   out of 100, or a list. Right 35%: counters (all players or the 20 shown) and an event feed.
+2. `DataView.tsx`: A vs B, time per step, problem rates, said vs did.
+3. `FixesView.tsx`: top 3 with a looping cut from a typical recording, the rest listed below.
+4. Recommendation (in `Monitor.tsx`): verdict and next steps.
+
+`GET /api/playtest/runs` returns every run summary (it seeds 200 simulated players if there are
+none); `?ids=a,b` returns those runs with samples. `draw.ts` is the one top-down renderer.
 
 ## Commands
 

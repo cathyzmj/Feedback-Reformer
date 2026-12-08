@@ -227,7 +227,9 @@ export function analyzeRun({ samples, events, answers }: Input): RunAnalysis {
   const durationMs = tStar ?? end;
   const friction = badges.filter((b) => FRICTION.includes(b.type)).length;
   let didEase = 5 - Math.min(2.5, friction * 0.6) - Math.min(1, falls * 0.5) - (durationMs > 90000 ? 1 : 0);
-  if (!completed) didEase = Math.min(didEase, 1.5);
+  // A run cut off by the demo clock isn't a give-up, so don't score it as one
+  const cutOff = !completed && events.some((e) => e.type === "timeout");
+  if (!completed && !cutOff) didEase = Math.min(didEase, 1.5);
   didEase = Math.max(1, Math.round(didEase * 2) / 2);
 
   const flags: string[] = [];

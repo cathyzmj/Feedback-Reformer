@@ -24,6 +24,8 @@ const secs = (ms: number | null) => (ms === null ? "n/a" : `${(ms / 1000).toFixe
 function variantInsight(variant: Variant, runs: RunSummary[]): VariantInsight {
   const rs = runs.filter((r) => r.variant === variant && r.analysis);
   const done = rs.filter((r) => r.analysis!.completed);
+  // Runs cut off by the 15 s demo clock don't count for or against completion
+  const judged = rs.filter((r) => r.analysis!.completed || !r.events.some((e) => e.type === "timeout"));
   const avgNodeMs = Object.fromEntries(
     NODES.map((n) => [n, mean(rs.map((r) => r.analysis!.nodeMs[n]).filter((v): v is number => v !== null))]),
   ) as Record<NodeId, number | null>;
@@ -33,7 +35,7 @@ function variantInsight(variant: Variant, runs: RunSummary[]): VariantInsight {
   return {
     variant,
     runs: rs.length,
-    completionRate: rs.length ? done.length / rs.length : 0,
+    completionRate: judged.length ? done.length / judged.length : 0,
     avgDurationMs: mean(done.map((r) => r.analysis!.durationMs)),
     avgNodeMs,
     badgeRate,
@@ -125,6 +127,55 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
       severity: Math.min(1, (saidVsDid.rawEase - saidVsDid.cleanEase) / 2),
     });
   }
+  // Smaller problems: still worth a line under the top 3
+  for (const b of FRICTION) {
+    const worst = Math.max(A.badgeRate[b], B.badgeRate[b]);
+    if (worst >= 0.1 || worst < 0.04) continue;
+    const copy = REC_COPY[b as Exclude<BadgeType, "FAST_PROGRESSION">];
+    recommendations.push({
+      priority: "P3",
+      title: copy.title,
+      action: copy.action,
+      evidence: `${pct(A.badgeRate[b])} of A players vs ${pct(B.badgeRate[b])} of B ${copy.what}.`,
+      badge: b,
+      severity: worst,
+    });
+  }
+  const worstFalls = Math.max(A.avgFalls, B.avgFalls);
+  if (worstFalls >= 0.05) {
+    recommendations.push({
+      priority: "P3",
+      title: "Players walk off the edge into the gap",
+      focus: "falls",
+      action: "Add a low rail or a lip along the plaza edge near the gap so a missed step isn't a respawn.",
+      evidence: `${worstFalls.toFixed(2)} falls per player in the worse build (A ${A.avgFalls.toFixed(2)}, B ${B.avgFalls.toFixed(2)}).`,
+      badge: null,
+      severity: Math.min(1, worstFalls),
+    });
+  }
+  const worstQuit = Math.max(1 - A.completionRate, 1 - B.completionRate);
+  if (worstQuit >= 0.05) {
+    recommendations.push({
+      priority: worstQuit >= 0.2 ? "P2" : "P3",
+      title: "Some players give up before the star",
+      focus: "quit",
+      action: "Watch the quit recordings: most stop at the first step that has no hint. Add a gentle nudge after 20 s without progress.",
+      evidence: `${pct(1 - A.completionRate)} of A players and ${pct(1 - B.completionRate)} of B didn't finish.`,
+      badge: null,
+      severity: worstQuit,
+    });
+  }
+  if (A.avgRedundancy - B.avgRedundancy >= 0.05) {
+    recommendations.push({
+      priority: "P3",
+      title: "Players walk in circles before the crate",
+      focus: "wander",
+      action: "Guide the first walk: a light path or a pair of torches from spawn toward the crate.",
+      evidence: `${pct(A.avgRedundancy)} of movement wasted in A vs ${pct(B.avgRedundancy)} in B.`,
+      badge: null,
+      severity: A.avgRedundancy,
+    });
+  }
   recommendations.sort((a, b) => a.priority.localeCompare(b.priority) || b.severity - a.severity);
   const top3 = recommendations.slice(0, 3);
 
@@ -156,6 +207,7 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
     saidVsDid,
     detection,
     recommendations: top3,
+    moreRecommendations: recommendations.slice(3),
     fixesBy: { source: "rules", model: null, status: "off", note: "" },
     verdict: { ...verdict, nextSteps: nextSteps(verdict.label, top3, B) },
     runs: runs.slice(0, 40),
