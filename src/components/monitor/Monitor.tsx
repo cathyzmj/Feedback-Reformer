@@ -9,7 +9,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import useSWR from "swr";
 import { FRICTION } from "@/lib/playtest/detect";
 import { EASE_LABELS, HARDEST_LABELS } from "@/lib/playtest/questions";
-import type { PlaytestStats, RunSummary } from "@/lib/playtest/types";
+import type { FixesSource, PlaytestStats, RunSummary } from "@/lib/playtest/types";
 import PixelReplay from "./PixelReplay";
 
 type Source = "all" | "sim" | "real";
@@ -57,7 +57,7 @@ export default function Monitor() {
     <main className="mx-auto w-full max-w-7xl space-y-14 px-4 py-8 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-gold-soft">Feebacker</h1>
+          <h1 className="font-display text-2xl font-bold text-gold-soft">Feedbacker</h1>
           <p className="text-sm text-slate-400">Skyward Courtyard · A has no hints, B adds hints and a ramp</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -158,6 +158,7 @@ export default function Monitor() {
                 ))}
               </ol>
             )}
+            {stats.recommendations.length > 0 && stats.fixesBy && <FixesBy by={stats.fixesBy} />}
           </Section>
 
           <Section title="Recommendation">
@@ -180,6 +181,18 @@ export default function Monitor() {
       )}
     </main>
   );
+}
+
+/** One quiet line saying who wrote the fixes: the AI model, or the rules (and why). */
+function FixesBy({ by }: { by: FixesSource }) {
+  const model = by.model?.split("/").pop() ?? "AI";
+  const text =
+    by.source === "ai"
+      ? `Written by AI (${model}) from the numbers above${by.status === "updating" ? " · updating with new runs…" : ""}. Every figure is checked against the data.`
+      : by.status === "writing"
+        ? `Written from rules for now · AI (${model}) is writing a new version…`
+        : `Written from rules${by.note ? ` · ${by.note}` : ""}.`;
+  return <p className="mt-3 text-xs text-slate-500">{text}</p>;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

@@ -156,6 +156,7 @@ export function computeInsights(all: RunSummary[], source: RunSource | "all", st
     saidVsDid,
     detection,
     recommendations: top3,
+    fixesBy: { source: "rules", model: null, status: "off", note: "" },
     verdict: { ...verdict, nextSteps: nextSteps(verdict.label, top3, B) },
     runs: runs.slice(0, 40),
     liveRunId: live[0]?.id ?? null,

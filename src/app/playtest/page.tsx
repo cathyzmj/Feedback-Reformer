@@ -1,6 +1,6 @@
 import PlaytestGame from "@/components/playtest/PlaytestGame";
 
-export const metadata = { title: "Playtest · Feebacker" };
+export const metadata = { title: "Playtest · Feedbacker" };
 
 export default function PlaytestPage() {
   return <PlaytestGame />;

@@ -127,6 +127,14 @@ export interface Recommendation {
   severity: number; // 0..1, share of players affected in the worse variant
 }
 
+/** Who wrote the top 3 fixes shown on the monitor. */
+export interface FixesSource {
+  source: "ai" | "rules";
+  model: string | null; // OpenRouter model id when AI is involved
+  status: "ready" | "updating" | "writing" | "off" | "error";
+  note: string;
+}
+
 export interface PlaytestStats {
   generatedAt: string;
   source: RunSource | "all";
@@ -143,6 +151,7 @@ export interface PlaytestStats {
   };
   detection: { tp: number; fp: number; fn: number; tn: number } | null; // sim only
   recommendations: Recommendation[]; // top 3, most severe first
+  fixesBy: FixesSource;
   verdict: { label: "Ship B" | "Tweak" | "Rework" | "Need more data"; reason: string; nextSteps: string[] };
   runs: RunSummary[]; // latest first, max 40
   liveRunId: string | null;

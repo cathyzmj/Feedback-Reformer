@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], weight: ["500", "700"] });
 
 export const metadata: Metadata = {
-  title: "Feebacker: see what players do, not just what they say",
+  title: "Feedbacker: see what players do, not just what they say",
   description: "Staged rewards and effort scoring for beta-test feedback.",
 };
 

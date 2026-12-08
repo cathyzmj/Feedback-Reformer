@@ -1,4 +1,4 @@
-# Feebacker
+# Feedbacker
 
 Beta-test surveys that play like a quest. Players earn rewards module by module (saved as they go),
 and every response gets an explainable **effort score** so the studio only acts on answers people actually thought about.

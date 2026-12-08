@@ -1,9 +1,9 @@
 @AGENTS.md
 
-# Feebacker: team guide
+# Feedbacker: team guide
 
 Hackathon prototype. A small studio tests a level change (A vs B). Players play a
-short 3D puzzle and answer 3 multiple-choice questions. Feebacker tracks their
+short 3D puzzle and answer 3 multiple-choice questions. Feedbacker tracks their
 movement, tags friction live, checks what they said against what they did, and
 tells the studio what to fix.
 
@@ -46,6 +46,14 @@ Judging: user and problem 25%, business viability 40%, prototype completeness 35
 (`didEase`) is ≤ 2.5, or when they answer in under 2.5 s (careless). Flagged answers are
 left out of the "clean" view. Behaviour metrics always use every run.
 
+**AI-written fixes:** the detectors and the verdict are rules. Only the wording and ranking of the
+top 3 fixes comes from an LLM via OpenRouter (`OPENROUTER_API_KEY`; main model `OPENROUTER_MODEL`,
+default DeepSeek V4.1 Flash; backup `OPENROUTER_BACKUP_MODEL`, default Qwen4 Max, tried when the main one fails). Reasoning is turned off for speed where the model allows it.
+The model sees aggregated numbers only, never player runs. If its text has any number that isn't in
+the data, it's thrown away. It's cached per data change and regenerated at most once a minute.
+`stats.fixesBy` says who wrote the fixes, and the monitor shows it under "Top 3 fixes".
+Set `FEEBACKER_AI=off` to force the rule-based fixes.
+
 ## Data contract (do not change without telling the team)
 
 `src/lib/playtest/types.ts`
@@ -83,13 +91,14 @@ monitor all read it.
 | Detectors | `src/lib/playtest/detect.ts` | Done |
 | Simulator (200 runs, known personas) | `src/lib/playtest/simulate.ts` | Done |
 | Analysis, recommendations, verdict | `src/lib/playtest/insights.ts` | Done |
+| AI-written top 3 fixes (OpenRouter) | `src/lib/playtest/aiFixes.ts`, used by `/api/playtest/stats` | Done. Rewrites the rule-based fixes from aggregated numbers; falls back to rules with no key |
 | Storage | `src/lib/store.ts` (Supabase table `playtest_runs`, or local `.data/db.json`) | Done |
 | 3D level engine (three.js) | `src/components/playtest/engine.ts` | Draft, playable: push, plate, bridge, snag step, star all work. Art polish welcome |
 | Game page + 3 questions | `src/app/playtest/page.tsx`, `src/components/playtest/PlaytestGame.tsx` | Done, tested end to end (`/playtest`, `?v=A`/`?v=B` forces a build, `?debug` exposes `window.__game`) |
 | Monitor: pixel replay, badges, A vs B charts, suggestions, verdict | `src/app/monitor/page.tsx`, `src/components/monitor/Monitor.tsx`, `PixelReplay.tsx` | Draft done and tested (`/monitor`, `?key=` for admin). Frontend team: polish, pitch-mode layout, mobile |
 | Pitch | slides, demo script, backup video | To do |
 
-The product is called **Feebacker** (the repo folder is still `questline`). The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
+The product is called **Feedbacker** (the repo folder is still `questline`; live at https://feedbacker-gules.vercel.app). The old survey prototype (`/s`, `/play/a`, `/play/b`, `/dashboard`, `src/lib/survey.ts` etc.)
 still works but is no longer the main story. Reuse its styling (`globals.css` tokens:
 night-*, gold, ember, clean, warn, bad; Cinzel display font).
 
